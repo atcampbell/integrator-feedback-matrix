@@ -1,4 +1,4 @@
-use crate::dc_block::DcBlock;
+use crate::modules::dc_block::DcBlock;
 use web_sys::js_sys::Math::random;
 
 pub struct Allpass {

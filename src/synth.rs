@@ -1,7 +1,7 @@
-use crate::dc_block::DcBlock;
-use crate::integrator::Integrator;
-use crate::matrix::Matrix;
-use crate::phaser::Phaser;
+use crate::modules::dc_block::DcBlock;
+use crate::modules::integrator::Integrator;
+use crate::modules::matrix::Matrix;
+use crate::modules::phaser::Phaser;
 use crate::shared_params::{Params, PointWriter};
 use std::f64::consts::FRAC_PI_2;
 // TODO not using rusts random here update to use rand::random
