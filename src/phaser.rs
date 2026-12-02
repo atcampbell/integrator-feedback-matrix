@@ -47,7 +47,7 @@ impl Phaser {
         Phaser {
             base_g: allpass_phase,
             value: 0.0,
-            dc_block: DcBlock::new(),
+            dc_block: DcBlock::new(sample_rate),
             feedback,
             sample_rate,
             allpass,

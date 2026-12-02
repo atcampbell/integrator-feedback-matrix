@@ -5,9 +5,13 @@ use crate::synth::Synth;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample, Stream};
 
-const NUM_CHANNELS: u32 = 9;
+const NUM_CHANNELS: u32 = 16;
 
-pub fn start(params: Params, points: PointBuffer, randomise_matrix: Trigger) -> Result<Stream, String> {
+pub fn start(
+    params: Params,
+    points: PointBuffer,
+    randomise_matrix: Trigger,
+) -> Result<Stream, String> {
     let host = cpal::default_host();
     let device = host
         .default_output_device()
@@ -16,9 +20,15 @@ pub fn start(params: Params, points: PointBuffer, randomise_matrix: Trigger) -> 
     let config = supported.config();
 
     match supported.sample_format() {
-        cpal::SampleFormat::I16 => build_stream::<i16>(&device, config, params, points, randomise_matrix),
-        cpal::SampleFormat::F32 => build_stream::<f32>(&device, config, params, points, randomise_matrix),
-        cpal::SampleFormat::U16 => build_stream::<u16>(&device, config, params, points, randomise_matrix),
+        cpal::SampleFormat::I16 => {
+            build_stream::<i16>(&device, config, params, points, randomise_matrix)
+        }
+        cpal::SampleFormat::F32 => {
+            build_stream::<f32>(&device, config, params, points, randomise_matrix)
+        }
+        cpal::SampleFormat::U16 => {
+            build_stream::<u16>(&device, config, params, points, randomise_matrix)
+        }
         other => Err(format!("unsupported sample format: {:?}", other)),
     }
 }

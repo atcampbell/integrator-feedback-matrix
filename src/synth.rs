@@ -35,7 +35,7 @@ impl Channel {
         let pan_angle = pan * FRAC_PI_2;
 
         Channel {
-            dc_block: DcBlock::new(),
+            dc_block: DcBlock::new(sample_rate),
             integrator: Integrator::new(INTEGRATOR_COEF),
             allpass: Phaser::new(sample_rate, ALLPASS_CHANNELS, -0.0),
             // filters,
