@@ -30,6 +30,10 @@ const BACKGROUND = '#fff';
 const LEFT = 64;
 const TOP = 64;
 const PAD = 8;
+// Below this size (CSS pixels) the view is compact: the level bars above the
+// grid and the state bars to its left are left out, and the grid fills the
+// canvas.
+const COMPACT_BELOW = 360;
 
 // How quickly the meters follow new values each frame (0–1). Lower is
 // steadier; buffers arrive in uneven bursts, so some smoothing helps.
@@ -75,7 +79,10 @@ export function createNetworkView(canvas) {
 
             const largest_weight = Math.max(...weights.map(Math.abs)) || 1;
 
-            const grid = Math.min(size - LEFT - PAD, size - TOP - PAD);
+            const compact = size < COMPACT_BELOW;
+            const left = compact ? PAD : LEFT;
+            const top = compact ? PAD : TOP;
+            const grid = Math.min(size - left - PAD, size - top - PAD);
             const cell = grid / n;
 
             ctx.fillStyle = BACKGROUND;
@@ -84,7 +91,7 @@ export function createNetworkView(canvas) {
 
             // Top: output level of each channel, as a bar rising from the grid.
             const meter_height = TOP - 16;
-            for (let j = 0; j < n; j++) {
+            for (let j = 0; j < n && !compact; j++) {
                 const x = LEFT + j * cell + cell * 0.2;
                 const width = cell * 0.6;
                 const height = Math.min(1, levels[j]) * meter_height;
@@ -95,12 +102,14 @@ export function createNetworkView(canvas) {
             // Left: integrator value of each channel, from a centre line.
             const meter_width = LEFT - 24;
             const centre_x = 12 + meter_width / 2;
-            ctx.strokeStyle = MUTED;
-            ctx.beginPath();
-            ctx.moveTo(centre_x + 0.5, TOP);
-            ctx.lineTo(centre_x + 0.5, TOP + grid);
-            ctx.stroke();
-            for (let i = 0; i < n; i++) {
+            if (!compact) {
+                ctx.strokeStyle = MUTED;
+                ctx.beginPath();
+                ctx.moveTo(centre_x + 0.5, TOP);
+                ctx.lineTo(centre_x + 0.5, TOP + grid);
+                ctx.stroke();
+            }
+            for (let i = 0; i < n && !compact; i++) {
                 const y = TOP + i * cell + cell * 0.2;
                 const height = cell * 0.6;
                 const value = integrators[i] / (integrator_scale || 1);
@@ -112,8 +121,8 @@ export function createNetworkView(canvas) {
             // Grid of weights.
             for (let i = 0; i < n; i++) {
                 for (let j = 0; j < n; j++) {
-                    const x = LEFT + j * cell;
-                    const y = TOP + i * cell;
+                    const x = left + j * cell;
+                    const y = top + i * cell;
                     if (i === j) {
                         ctx.fillStyle = DIAGONAL;
                         ctx.fillRect(x, y, cell, cell);
@@ -136,7 +145,7 @@ export function createNetworkView(canvas) {
                 }
             }
             ctx.strokeStyle = MUTED;
-            ctx.strokeRect(LEFT + 0.5, TOP + 0.5, grid - 1, grid - 1);
+            ctx.strokeRect(left + 0.5, top + 0.5, grid - 1, grid - 1);
         }
     };
 

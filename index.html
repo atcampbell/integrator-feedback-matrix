@@ -289,6 +289,17 @@
                 align-items: stretch;
                 gap: 12px;
             }
+            /* Narrow screens (phones): smaller page margins, and the two
+               visualisations stacked so each can use the full width. */
+            @media (max-width: 700px) {
+                .sections {
+                    padding: 16px 16px 0;
+                }
+                .output {
+                    flex-direction: column;
+                    padding: var(--panel-gap) 16px 32px;
+                }
+            }
             #scope,
             #network {
                 display: block;

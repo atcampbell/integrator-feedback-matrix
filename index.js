@@ -244,29 +244,32 @@ import('./pkg').catch(console.error).then((rust_module) => {
     // Choose how many columns fit the window, then trim to the widest row so
     // the app is exactly as wide as its widest row and stays centred. Panels
     // are placed in order and move whole to the next row when they don't
-    // fit, the same rule the grid itself follows.
+    // fit, the same rule the grid itself follows. On small screens, a panel
+    // wider than the whole screen folds its knobs onto extra rows.
     const COLUMN = 88; // must match --column in index.html
     const PANEL_GAP = 8; // must match --panel-gap in index.html
     const controls_grid = document.getElementById('controls');
     const visualisations = document.querySelector('.output');
-    for (const panel of control_sections) {
-        panel.style.gridColumn = `span ${panel.dataset.columns}`;
-    }
     const layout_grid = () => {
         const style = getComputedStyle(controls_grid);
         const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
         const available = document.documentElement.clientWidth - padding;
         const spans = control_sections.map((panel) => Number(panel.dataset.columns));
-        const columns = Math.max(Math.max(...spans), Math.floor((available + PANEL_GAP) / (COLUMN + PANEL_GAP)));
+        // At least two columns, for the buttons, even on the smallest screens.
+        const columns = Math.max(2, Math.floor((available + PANEL_GAP) / (COLUMN + PANEL_GAP)));
         let used = 0;
         let widest_row = 0;
-        for (const span of spans) {
+        control_sections.forEach((panel, index) => {
+            // A panel wider than the screen folds: it takes every column
+            // available, and its knobs continue on extra rows inside it.
+            const span = Math.min(spans[index], columns);
+            panel.style.gridColumn = `span ${span}`;
             if (used + span > columns) {
                 used = 0;
             }
             used += span;
             widest_row = Math.max(widest_row, used);
-        }
+        });
         controls_grid.style.gridTemplateColumns = `repeat(${widest_row}, ${COLUMN}px)`;
 
         // The visualisations use the full window width, up to the width the
