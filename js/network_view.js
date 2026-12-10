@@ -18,19 +18,17 @@
 //   scaled to the largest value currently in the network so small values
 //   still show.
 //
-// Channels are numbered in stereo order: 1 is hard left, the last is hard
-// right.
+// Channels run in stereo order: the first row and column are hard left, the
+// last hard right. The view draws no text.
 
 const INK = '#000';
 const MUTED = '#bbb';
 const DIAGONAL = '#eee';
 const BACKGROUND = '#fff';
-const FONT = '10px ui-monospace, "SF Mono", Menlo, monospace';
 
-// Space for the meters and their labels.
+// Space for the meters, and a margin on the other sides.
 const LEFT = 64;
 const TOP = 64;
-const BOTTOM = 24;
 const PAD = 8;
 
 // How quickly the meters follow new values each frame (0–1). Lower is
@@ -57,30 +55,6 @@ export function createNetworkView(canvas) {
             ? Float64Array.from(next)
             : previous.map((value, i) => value + (next[i] - value) * METER_SMOOTHING);
 
-    // Meter titles, axis labels, and the first and last channel numbers.
-    // Column numbers go under the grid so they never sit on the level bars.
-    const draw_labels = (n, grid, cell) => {
-        const below = TOP + grid + 14;
-        ctx.font = FONT;
-        ctx.textBaseline = 'middle';
-
-        ctx.fillStyle = INK;
-        ctx.textAlign = 'left';
-        ctx.fillText('level', PAD, PAD + 6);
-        ctx.fillText('state', PAD, TOP - 6);
-        ctx.fillText('↓ to', PAD, below);
-        ctx.textAlign = 'center';
-        ctx.fillText('from →', LEFT + grid / 2, below);
-
-        ctx.fillStyle = MUTED;
-        ctx.textAlign = 'center';
-        ctx.fillText('1', LEFT + cell / 2, below);
-        ctx.fillText(String(n), LEFT + grid - cell / 2, below);
-        ctx.textAlign = 'right';
-        ctx.fillText('1', LEFT - 4, TOP + cell / 2);
-        ctx.fillText(String(n), LEFT - 4, TOP + grid - cell / 2);
-    };
-
     // `state` has num_channels, weights (row by row), integrators and levels,
     // as returned by the synth's `network_state()`.
     const draw = (state) => {
@@ -101,7 +75,7 @@ export function createNetworkView(canvas) {
 
             const largest_weight = Math.max(...weights.map(Math.abs)) || 1;
 
-            const grid = Math.min(size - LEFT - PAD, size - TOP - BOTTOM);
+            const grid = Math.min(size - LEFT - PAD, size - TOP - PAD);
             const cell = grid / n;
 
             ctx.fillStyle = BACKGROUND;
@@ -163,8 +137,6 @@ export function createNetworkView(canvas) {
             }
             ctx.strokeStyle = MUTED;
             ctx.strokeRect(LEFT + 0.5, TOP + 0.5, grid - 1, grid - 1);
-
-            draw_labels(n, grid, cell);
         }
     };
 
