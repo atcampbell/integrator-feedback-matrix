@@ -5,7 +5,8 @@
   "scripts": {
     "build": "rimraf dist pkg && webpack",
     "start": "rimraf dist pkg && webpack-dev-server --open --mode development",
-    "test": "cargo test && wasm-pack test --headless"
+    "test": "cargo test && wasm-pack test --headless",
+    "build:website": "OUT=${WEBSITE_PKG_DIR:?set WEBSITE_PKG_DIR to the output directory} && wasm-pack build --target web --release --out-name index --out-dir \"$OUT\" && rm -f \"$OUT/.gitignore\" \"$OUT/README.md\""
   },
   "devDependencies": {
     "@wasm-tool/wasm-pack-plugin": "^1.6.0",
