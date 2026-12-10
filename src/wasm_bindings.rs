@@ -7,7 +7,7 @@
 static ALLOC: wee_alloc::WeeAlloc = wee_alloc::WeeAlloc::INIT;
 
 use crate::audio_engine;
-use crate::shared_params::{Params, PointBuffer, Trigger};
+use crate::shared_params::{Params, PointBuffer, SharedNetworkState, Trigger};
 use cpal::Stream;
 use cpal::traits::StreamTrait;
 use wasm_bindgen::JsValue;
@@ -31,6 +31,7 @@ pub struct Handle {
     stream: Stream,
     params: Params,
     points: PointBuffer,
+    network_state: SharedNetworkState,
     randomise_matrix: Trigger,
 }
 
@@ -64,6 +65,17 @@ impl Handle {
         self.randomise_matrix.fire();
     }
 
+    /// The network's latest state: matrix weights, integrator values and
+    /// channel levels, as written by the audio callback.
+    pub fn network_state(&self) -> NetworkSnapshot {
+        self.network_state.with(|state| NetworkSnapshot {
+            num_channels: state.num_channels,
+            weights: state.weights.clone(),
+            integrators: state.integrators.clone(),
+            levels: state.levels.clone(),
+        })
+    }
+
     /// Drain every point generated since the last call. The x, y and z
     /// arrays are taken together so they always line up.
     pub fn take_points(&self) -> Points {
@@ -72,7 +84,41 @@ impl Handle {
     }
 }
 
-/// One batch of Lorenz points, split by axis. In JS each getter returns a
+/// A copy of the network's state for JS. Each getter returns a
+/// `Float64Array`. `weights` is row by row: `weights[i * num_channels + j]` is
+/// the weight from channel `j` into channel `i`.
+#[wasm_bindgen]
+pub struct NetworkSnapshot {
+    num_channels: usize,
+    weights: Vec<f64>,
+    integrators: Vec<f64>,
+    levels: Vec<f64>,
+}
+
+#[wasm_bindgen]
+impl NetworkSnapshot {
+    #[wasm_bindgen(getter)]
+    pub fn num_channels(&self) -> usize {
+        self.num_channels
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn weights(&self) -> Vec<f64> {
+        self.weights.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn integrators(&self) -> Vec<f64> {
+        self.integrators.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn levels(&self) -> Vec<f64> {
+        self.levels.clone()
+    }
+}
+
+/// One batch of scope points, split by axis. In JS each getter returns a
 /// `Float32Array`; `x[i]`, `y[i]` and `z[i]` are the same point.
 #[wasm_bindgen]
 pub struct Points {
@@ -105,15 +151,22 @@ impl Points {
 pub fn beep(names: Vec<String>, values: Vec<f64>) -> Result<Handle, JsValue> {
     let params = Params::new(names, values).map_err(|e| JsValue::from_str(&e))?;
     let points = PointBuffer::new(MAX_POINTS);
+    let network_state = SharedNetworkState::new();
     let randomise_matrix = Trigger::new();
 
-    let stream = audio_engine::start(params.clone(), points.clone(), randomise_matrix.clone())
-        .map_err(|e| JsValue::from_str(&e))?;
+    let stream = audio_engine::start(
+        params.clone(),
+        points.clone(),
+        network_state.clone(),
+        randomise_matrix.clone(),
+    )
+    .map_err(|e| JsValue::from_str(&e))?;
 
     Ok(Handle {
         stream,
         params,
         points,
+        network_state,
         randomise_matrix,
     })
 }

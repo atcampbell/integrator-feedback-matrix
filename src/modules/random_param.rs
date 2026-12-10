@@ -1,11 +1,9 @@
 use crate::modules::integrator::Integrator;
+use crate::modules::ramp::Ramp;
 use web_sys::js_sys::Math::random;
 
 /// Smoothing for the value and random controls (~20ms at 48kHz).
 const CONTROL_SLEW: f64 = 0.999;
-/// Slower smoothing for each channel's random offset, so new offsets from
-/// `randomise` glide in (~0.2s at 48kHz) instead of jumping.
-const OFFSET_SLEW: f64 = 0.9999;
 
 /// A parameter that can differ per channel. Each channel's amount is:
 ///
@@ -25,9 +23,9 @@ pub struct RandomParam {
     random: f64,
     value_smoothing: Integrator,
     random_smoothing: Integrator,
-    /// Each channel's target random offset, -1 to 1.
-    offsets: Vec<f64>,
-    offset_smoothing: Vec<Integrator>,
+    /// Each channel's random offset, -1 to 1. A ramp, so new offsets from
+    /// `randomise` arrive in exactly the glide time.
+    offsets: Vec<Ramp>,
     /// Each channel's amount for the current sample, set by `tick`.
     amounts: Vec<f64>,
 }
@@ -39,11 +37,7 @@ fn random_offset() -> f64 {
 impl RandomParam {
     /// `value` is the starting 0–1 value; random starts at 0.
     pub fn new(num_channels: usize, value: f64) -> RandomParam {
-        let offsets: Vec<f64> = (0..num_channels).map(|_| random_offset()).collect();
-        let offset_smoothing = offsets
-            .iter()
-            .map(|&offset| Integrator::with_value(OFFSET_SLEW, offset))
-            .collect();
+        let offsets = (0..num_channels).map(|_| Ramp::new(random_offset())).collect();
 
         RandomParam {
             value,
@@ -51,7 +45,6 @@ impl RandomParam {
             value_smoothing: Integrator::with_value(CONTROL_SLEW, value),
             random_smoothing: Integrator::with_value(CONTROL_SLEW, 0.0),
             offsets,
-            offset_smoothing,
             amounts: vec![value; num_channels],
         }
     }
@@ -64,11 +57,11 @@ impl RandomParam {
         self.random = random.clamp(0.0, 1.0);
     }
 
-    /// Pick a new random offset for every channel. They glide to their new
-    /// values rather than jumping.
-    pub fn randomise(&mut self) {
+    /// Pick a new random offset for every channel. Each moves in a straight
+    /// line to its new value, arriving after `glide_samples` samples.
+    pub fn randomise(&mut self, glide_samples: usize) {
         for offset in self.offsets.iter_mut() {
-            *offset = random_offset();
+            offset.set_target(random_offset(), glide_samples);
         }
     }
 
@@ -79,7 +72,7 @@ impl RandomParam {
         let random = self.random_smoothing.process(self.random) * 0.5;
 
         for i in 0..self.amounts.len() {
-            let offset = self.offset_smoothing[i].process(self.offsets[i]);
+            let offset = self.offsets[i].process();
             self.amounts[i] = (value + random * offset).clamp(0.0, 1.0);
         }
     }

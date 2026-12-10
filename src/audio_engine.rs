@@ -1,15 +1,17 @@
 use web_sys::console;
 
-use crate::shared_params::{Params, PointBuffer, Trigger};
+use crate::shared_params::{Params, PointBuffer, SharedNetworkState, Trigger};
 use crate::synth::Synth;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample, Stream};
 
+/// How many channels the feedback network has.
 const NUM_CHANNELS: u32 = 16;
 
 pub fn start(
     params: Params,
     points: PointBuffer,
+    network_state: SharedNetworkState,
     randomise_matrix: Trigger,
 ) -> Result<Stream, String> {
     let host = cpal::default_host();
@@ -21,13 +23,13 @@ pub fn start(
 
     match supported.sample_format() {
         cpal::SampleFormat::I16 => {
-            build_stream::<i16>(&device, config, params, points, randomise_matrix)
+            build_stream::<i16>(&device, config, params, points, network_state, randomise_matrix)
         }
         cpal::SampleFormat::F32 => {
-            build_stream::<f32>(&device, config, params, points, randomise_matrix)
+            build_stream::<f32>(&device, config, params, points, network_state, randomise_matrix)
         }
         cpal::SampleFormat::U16 => {
-            build_stream::<u16>(&device, config, params, points, randomise_matrix)
+            build_stream::<u16>(&device, config, params, points, network_state, randomise_matrix)
         }
         other => Err(format!("unsupported sample format: {:?}", other)),
     }
@@ -38,6 +40,7 @@ fn build_stream<T>(
     config: cpal::StreamConfig,
     params: Params,
     points: PointBuffer,
+    network_state: SharedNetworkState,
     randomise_matrix: Trigger,
 ) -> Result<Stream, String>
 where
@@ -60,6 +63,7 @@ where
                 synth.apply_params(&params);
                 let mut writer = points.writer();
                 write_data(data, channels, || synth.process(&mut writer));
+                synth.write_state(&network_state);
             },
             err_fn,
             None,

@@ -11,6 +11,13 @@ crate-type = ["cdylib"]
 # so it's only enabled in release mode.
 lto = true
 
+[profile.dev]
+# Optimise dev builds too. On the web the synth runs on the same thread as the
+# UI, and unoptimised it needs about half a CPU core (16 channels), leaving the
+# page sluggish. Optimised, it needs under 10%, and rebuilds still take about
+# a second.
+opt-level = 2
+
 [features]
 # If you uncomment this line, it will enable `wee_alloc`:
 #default = ["wee_alloc"]

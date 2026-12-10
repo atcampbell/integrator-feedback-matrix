@@ -152,9 +152,40 @@ impl PointWriter<'_> {
 }
 
 /// Lock a mutex, recovering the data even if a previous holder panicked.
-/// The data is just a list of points, so it's always safe to keep using.
-fn lock(points: &Mutex<Points>) -> MutexGuard<'_, Points> {
-    points
+/// The shared data here is plain numbers for display, so it's always safe to
+/// keep using.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// A snapshot of the network's internal state for display. The audio callback
+/// writes it once per buffer; the UI reads it once per animation frame.
+#[derive(Default)]
+pub struct NetworkState {
+    pub num_channels: usize,
+    /// Effective matrix weights, after cross-channel feedback scaling, row by
+    /// row: `weights[i * num_channels + j]` is the weight from channel `j`
+    /// into channel `i`.
+    pub weights: Vec<f64>,
+    /// Each channel's integrator value at the end of the buffer: the state
+    /// that feeds the matrix.
+    pub integrators: Vec<f64>,
+    /// Each channel's RMS output level over the buffer.
+    pub levels: Vec<f64>,
+}
+
+#[derive(Clone, Default)]
+pub struct SharedNetworkState(Arc<Mutex<NetworkState>>);
+
+impl SharedNetworkState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Run `f` with the state locked.
+    pub fn with<R>(&self, f: impl FnOnce(&mut NetworkState) -> R) -> R {
+        f(&mut lock(&self.0))
+    }
 }
