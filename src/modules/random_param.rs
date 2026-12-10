@@ -3,6 +3,10 @@ use web_sys::js_sys::Math::random;
 
 /// Smoothing for the value and random controls (~20ms at 48kHz).
 const CONTROL_SLEW: f64 = 0.999;
+/// How far full random can move a channel, as a fraction of the control's
+/// range, either way. 0.5: with wrapping, full random covers the whole range.
+/// The spread band drawn on each knob (js/knob.js) uses the same scale.
+const RANDOM_SCALE: f64 = 0.5;
 
 /// A parameter that can differ per channel. Each channel's amount is:
 ///
@@ -13,10 +17,14 @@ const CONTROL_SLEW: f64 = 0.999;
 ///   or subtracts a different amount on each channel. New offsets are picked
 ///   by `randomise`.
 ///
-/// Everything is in the slider's 0–1 range, and the result is clamped to 0–1.
-/// The caller maps it to the real parameter, so random means the same thing on
-/// every parameter whatever its mapping. Random is scaled by half, so at full
-/// it covers the whole range from a centred value.
+/// Everything is in the slider's 0–1 range. At full, `random` can move a
+/// channel by up to half the control's range either way, and a result outside
+/// 0–1 wraps round to the other end (1.1 becomes 0.1, -0.1 becomes 0.9) rather
+/// than sticking at the edge. With the wrapping, full random spreads channels
+/// evenly over the whole range; half random over half of it, centred on the
+/// value. The caller maps it to the real
+/// parameter, so random means the same thing on every parameter whatever its
+/// mapping.
 pub struct RandomParam {
     value: f64,
     random: f64,
@@ -30,6 +38,14 @@ pub struct RandomParam {
 
 fn random_offset() -> f64 {
     random() * 2.0 - 1.0
+}
+
+fn wrap_unit(x: f64) -> f64 {
+    if (0.0..=1.0).contains(&x) {
+        x
+    } else {
+        x.rem_euclid(1.0)
+    }
 }
 
 impl RandomParam {
@@ -66,10 +82,11 @@ impl RandomParam {
     /// amount. Call once per sample, before reading `amount`.
     pub fn tick(&mut self) {
         let value = self.value_smoothing.process(self.value);
-        let random = self.random_smoothing.process(self.random) * 0.5;
+        // Half the range either way at full random (see RANDOM_SCALE).
+        let random = self.random_smoothing.process(self.random) * RANDOM_SCALE;
 
         for i in 0..self.amounts.len() {
-            self.amounts[i] = (value + random * self.offsets[i]).clamp(0.0, 1.0);
+            self.amounts[i] = wrap_unit(value + random * self.offsets[i]);
         }
     }
 

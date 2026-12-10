@@ -15,6 +15,7 @@
                 --knob-track: #bbb;
                 --knob-fill: var(--accent);
                 --knob-needle: var(--text);
+                --knob-spread: #d9d9d9;
                 /* Background of each section's panel, and the gap between panels. */
                 --panel: #f7f7f7;
                 --panel-gap: 8px;
@@ -54,7 +55,7 @@
                 display: flex;
                 flex-direction: column;
                 align-items: flex-start;
-                gap: 20px;
+                gap: 14px;
                 padding: 16px;
                 background: var(--panel);
             }
@@ -69,7 +70,7 @@
                 /* Keep the grid's own column gap: a subgrid with a different
                    gap would shift its columns off the shared grid. */
                 column-gap: var(--panel-gap);
-                row-gap: 20px;
+                row-gap: 14px;
                 padding: 16px 0;
             }
             #controls .section-title {
@@ -142,9 +143,6 @@
                 row-gap: 8px;
                 text-align: center;
             }
-            .param.param-pair {
-                grid-column: span 2;
-            }
             /* Labels may be a little wider than a column (110px against
                88px) so names like "cross-channel feedback" wrap onto two lines,
                not three. The negative margins let a label overhang its column
@@ -174,18 +172,37 @@
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                width: 56px;
             }
-            /* Captions keep each line whole (no wrapping mid-phrase); a "\n"
-               in the caption text starts a new line. A line wider than the
-               knob stays centred and extends a little into the gap either
-               side, so it doesn't widen the column. */
+            /* A value knob with its random knob just to its lower right, a
+               small gap between them, so the two read as one control. A small
+               "random" caption sits under the small knob. Width: 40px main
+               knob + 6px gap + 26px random knob. */
+            .knob-cell.knob-pair {
+                position: relative;
+                align-items: flex-start;
+                width: 72px;
+                height: 58px;
+            }
+            .knob-random {
+                position: absolute;
+                top: 20px;
+                right: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+            .knob-random-caption {
+                margin-top: 1px;
+                color: var(--text-muted);
+                font-size: 9px;
+                line-height: 1;
+            }
             /* A dropdown in a knob row, e.g. the channel count. The cell is
                as tall as a knob so the dropdown sits level with the knobs. */
             .select-cell {
                 display: flex;
                 align-items: center;
-                height: 48px;
+                height: 40px;
             }
             /* The browser's own arrow can't be spaced, so it's replaced with
                a drawn chevron: `padding-right` leaves room for it, and the
@@ -208,13 +225,6 @@
             select:focus:not(:focus-visible) {
                 outline: none;
             }
-            .knob-caption {
-                font-size: 10px;
-                line-height: 1.3;
-                color: var(--text-muted);
-                text-align: center;
-                white-space: pre;
-            }
 
             .knob {
                 cursor: ns-resize;
@@ -229,6 +239,13 @@
             }
             .knob .knob-track {
                 stroke: var(--knob-track);
+            }
+            /* The random spread on a value knob: a wide, light band under the
+               track covering the range each channel's value can land in. */
+            .knob .knob-spread {
+                stroke: var(--knob-spread);
+                stroke-width: 5;
+                stroke-linecap: butt;
             }
             .knob .knob-fill {
                 stroke: var(--knob-fill);

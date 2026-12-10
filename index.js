@@ -72,27 +72,38 @@ import('./pkg').catch(console.error).then((rust_module) => {
         {
             title: 'Phaser',
             group: 'channel',
+            // Defaults chosen so every part of the loop is audible from the
+            // first start, without ringing indefinitely. Random amounts give
+            // each channel its own notches, pitch and brightness.
             params: [
+                // 0.7 = allpass coefficient about 0.4: real phase notches (at
+                // 0.5, coefficient 0, the allpasses are just a short delay).
                 {
                     name: 'phaser_coefficients',
                     label: 'coefficients',
-                    value: 0.5,
+                    value: 0.7,
                     bipolar: true,
                     random: true,
-                    random_value: 0.5,
+                    random_value: 0.2,
                 },
-                // How much goes round the whole loop: resonance.
-                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true, random: true },
-                // The allpass delay inside the loop.
-                { name: 'delay_samps', label: 'delay', value: 0, random: true, random_value: 0.5 },
+                // How much goes round the whole loop: resonance. 0.75 =
+                // feedback 0.5, clearly resonant but far from runaway.
+                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true, random: true, random_value: 0.1 },
+                // The allpass delay inside the loop. 0.05 = about 1.5 samples,
+                // almost no delay. Random 0.1 keeps channels within 1–2
+                // samples; a larger random would wrap some channels round to
+                // the longest delays.
+                { name: 'delay_samps', label: 'delay', value: 0.05, random: true, random_value: 0.1 },
                 // The allpass delay's own feedback: smears repeats into a wash.
-                { name: 'delay_feedback', label: 'diffusion', value: 0.5, bipolar: true, random: true },
+                // 0.65 = 0.3, a light smear.
+                { name: 'delay_feedback', label: 'diffusion', value: 0.65, bipolar: true, random: true, random_value: 0.1 },
                 // 0 = no damping (20kHz cutoff), 1 = heavy damping (200Hz).
-                { name: 'phaser_damping', label: 'damping', value: 0, random: true },
+                // 0.3 = about 5kHz: takes the harsh top off the resonances.
+                { name: 'phaser_damping', label: 'damping', value: 0.3, random: true, random_value: 0.2 },
                 // How much of the phaser is heard. Bipolar: centre = dry only,
-                // right = full phaser (the default), left = inverted wet
-                // ("negative" phaser).
-                { name: 'phaser_depth', label: 'depth', value: 1, bipolar: true, random: true },
+                // right = full phaser, left = inverted wet ("negative"
+                // phaser). 0.85 = depth 0.7, mostly phased.
+                { name: 'phaser_depth', label: 'depth', value: 0.85, bipolar: true, random: true, random_value: 0.1 },
             ],
         },
     ];
@@ -106,23 +117,51 @@ import('./pkg').catch(console.error).then((rust_module) => {
         return el;
     };
 
-    // Add a knob to `container`, backed by a hidden 0–1 range input that
-    // carries the `data-param` name. `caption` (e.g. "value") is shown under
-    // the knob; a "\n" in it starts a new line. `tooltip`, if given, appears
-    // when hovering over the knob and its caption.
-    const add_knob = (container, name, value, { bipolar = false, label, caption, tooltip } = {}) => {
+    // Knob sizes in pixels: the main knob for each parameter, and the small
+    // random knob attached to it.
+    const KNOB_SIZE = 40;
+    const RANDOM_KNOB_SIZE = 26;
+
+    // A hidden 0–1 range input carrying a `data-param` name; knobs control it.
+    const param_input = (name, value) => {
+        const input = document.createElement('input');
+        Object.assign(input, { id: name, type: 'range', min: 0, max: 1, step: 0.001, value });
+        input.dataset.param = name;
+        return input;
+    };
+
+    // Add a knob to `container`. `tooltip`, if given, appears when hovering.
+    const add_knob = (container, name, value, { bipolar = false, label, tooltip } = {}) => {
         const cell = element('div', 'knob-cell');
         if (tooltip != null) {
             cell.title = tooltip;
         }
-        const input = document.createElement('input');
-        Object.assign(input, { id: name, type: 'range', min: 0, max: 1, step: 0.001, value });
-        input.dataset.param = name;
+        const input = param_input(name, value);
         cell.append(input);
-        createKnob(input, { bipolar, label });
-        if (caption != null) {
-            cell.append(element('div', 'knob-caption', caption));
-        }
+        createKnob(input, { bipolar, label, size: KNOB_SIZE });
+        container.append(cell);
+    };
+
+    // Add a value knob with its random knob attached at the bottom right, as
+    // one control. The value knob shows the random spread as a light band
+    // around its value: the range each channel can land in.
+    const add_random_pair = (container, param, label) => {
+        const cell = element('div', 'knob-cell knob-pair');
+        const value_input = param_input(param.name, param.value);
+        const random_input = param_input(`${param.name}_random`, param.random_value ?? 0);
+        const random_cell = element('div', 'knob-random');
+        random_cell.title = 'Random offset per channel';
+        cell.append(value_input, random_cell);
+        random_cell.append(random_input);
+        createKnob(value_input, {
+            bipolar: param.bipolar,
+            label,
+            size: KNOB_SIZE,
+            spread_input: random_input,
+        });
+        createKnob(random_input, { label: `${label} random offset per channel`, size: RANDOM_KNOB_SIZE });
+        // A small caption under the random knob says what it does.
+        random_cell.append(element('div', 'knob-random-caption', 'random'));
         container.append(cell);
     };
 
@@ -131,9 +170,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
     // `tooltip`, if given, is shown when hovering over its knob.
     const add_param = (container, section_title, param) => {
         const full_label = `${section_title} ${param.label}`;
-        // A value + random pair is marked so it gets a double share of the
-        // panel's width (see .param-pair in index.html).
-        const group = element('div', param.random ? 'param param-pair' : 'param');
+        const group = element('div', 'param');
         const knobs = element('div', 'param-knobs');
         group.append(element('div', 'param-label', param.label), knobs);
 
@@ -155,17 +192,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
             cell.append(select);
             knobs.append(cell);
         } else if (param.random) {
-            add_knob(knobs, param.name, param.value, {
-                bipolar: param.bipolar,
-                label: full_label,
-                caption: 'value',
-            });
-            // The random amount is always 0–1: how far each channel can move.
-            add_knob(knobs, `${param.name}_random`, param.random_value ?? 0, {
-                label: `${full_label} random offset per channel`,
-                caption: 'random\nper channel',
-                tooltip: 'Random offset per channel',
-            });
+            add_random_pair(knobs, param, full_label);
         } else {
             add_knob(knobs, param.name, param.value, {
                 bipolar: param.bipolar,
@@ -178,10 +205,10 @@ import('./pkg').catch(console.error).then((rust_module) => {
 
     // Each section goes into its group: 'main' (with the buttons) or
     // 'channel', which sets the order. `data-columns` is how many grid
-    // columns the panel spans: one per knob, two per value + random pair.
+    // columns the panel spans: one per parameter.
     for (const section of SECTIONS) {
         const section_el = element('section', 'section');
-        section_el.dataset.columns = section.params.reduce((sum, param) => sum + (param.random ? 2 : 1), 0);
+        section_el.dataset.columns = section.params.length;
         const params_el = element('div', 'section-params');
         section_el.append(element('h2', 'section-title', section.title), params_el);
         for (const param of section.params) {

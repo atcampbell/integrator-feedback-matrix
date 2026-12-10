@@ -113,7 +113,7 @@ impl Synth {
             integrator_coefficients: RandomParam::new(num_channels as usize, 0.0),
             phaser_feedback: RandomParam::new(num_channels as usize, 0.5),
             phaser_damping: RandomParam::new(num_channels as usize, 0.0),
-            phaser_depth: RandomParam::new(num_channels as usize, 1.0),
+            phaser_depth: RandomParam::new(num_channels as usize, 0.5),
             phaser_coefficients: RandomParam::new(num_channels as usize, 0.5),
             channel_level_offset: 0.0,
             channel_level_offset_smoothing: Integrator::with_value(PARAM_SLEW, 0.0),
