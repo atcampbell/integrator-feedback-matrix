@@ -20,7 +20,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
     const scope = createScope(document.getElementById('scope'), AXIS_RANGE[SCOPE_H], AXIS_RANGE[SCOPE_V], {
         history: 2048,
         refresh_hz: 30,
-        intensity: 12,
+        intensity: 14,
         // Standard audio vectorscope layout: mono vertical, left up-left,
         // right up-right, out of phase horizontal.
         mid_side: true,
@@ -52,7 +52,6 @@ import('./pkg').catch(console.error).then((rust_module) => {
         {
             title: 'Phaser',
             params: [
-                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
                 // random 1 gives every channel its own random coefficient
                 // across the whole -1 → 1 range.
                 {
@@ -63,6 +62,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
                     random: true,
                     random_value: 1,
                 },
+                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
             ],
         },
         {
