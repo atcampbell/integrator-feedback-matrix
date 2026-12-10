@@ -6,7 +6,6 @@ use crate::modules::random_param::RandomParam;
 use crate::shared_params::{NetworkState, Params, PointWriter, SharedNetworkState};
 use std::f64::consts::FRAC_PI_2;
 // TODO not using rusts random here update to use rand::random
-use crate::modules::comb_multi::CombMulti;
 use web_sys::js_sys::Math::random;
 
 const INTEGRATOR_COEF: f64 = 0.99;
@@ -45,7 +44,6 @@ pub struct Channel {
     pan_left: f64,
     pan_right: f64,
     level_offset: f64,
-    comb: CombMulti,
 }
 
 impl Channel {
@@ -61,7 +59,6 @@ impl Channel {
             pan_left: pan_angle.cos(),
             pan_right: pan_angle.sin(),
             level_offset: random(),
-            comb: CombMulti::new(sample_rate, ALLPASS_CHANNELS),
         }
     }
 

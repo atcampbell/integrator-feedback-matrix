@@ -46,6 +46,14 @@ import('./pkg').catch(console.error).then((rust_module) => {
             title: 'Network',
             group: 'main',
             params: [
+                // Changing the channel count resets the network.
+                {
+                    name: 'num_channels',
+                    label: 'channels',
+                    options: [2, 3, 4, 6, 8, 16, 32, 64],
+                    value: 16,
+                    tooltip: 'Number of channels in the network. Changing it resets the network.',
+                },
                 { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },
                 { name: 'integrator', label: 'integrator coefficients', value: 0, random: true },
             ],
@@ -76,12 +84,12 @@ import('./pkg').catch(console.error).then((rust_module) => {
                     random: true,
                     random_value: 0.5,
                 },
+                // How much goes round the whole loop: resonance.
+                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
                 // The allpass delay inside the loop.
                 { name: 'delay_samps', label: 'delay', value: 0, random: true, random_value: 0.5 },
                 // The allpass delay's own feedback: smears repeats into a wash.
                 { name: 'delay_feedback', label: 'diffusion', value: 0.5, bipolar: true },
-                // How much goes round the whole loop: resonance.
-                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
                 // 0 = no damping (20kHz cutoff), 1 = heavy damping (200Hz).
                 { name: 'phaser_damping', label: 'damping', value: 0 },
             ],
@@ -122,11 +130,30 @@ import('./pkg').catch(console.error).then((rust_module) => {
     // `tooltip`, if given, is shown when hovering over its knob.
     const add_param = (container, section_title, param) => {
         const full_label = `${section_title} ${param.label}`;
-        const group = element('div', 'param');
+        // A value + random pair is marked so it gets a double share of the
+        // panel's width (see .param-pair in index.html).
+        const group = element('div', param.random ? 'param param-pair' : 'param');
         const knobs = element('div', 'param-knobs');
         group.append(element('div', 'param-label', param.label), knobs);
 
-        if (param.random) {
+        if (param.options) {
+            // A dropdown instead of a knob. It carries a data-param name, so
+            // its value reaches Rust like a knob's.
+            const cell = element('div', 'select-cell');
+            if (param.tooltip != null) {
+                cell.title = param.tooltip;
+            }
+            const select = document.createElement('select');
+            select.id = param.name;
+            select.dataset.param = param.name;
+            select.setAttribute('aria-label', full_label);
+            for (const option of param.options) {
+                select.append(new Option(String(option), option));
+            }
+            select.value = String(param.value);
+            cell.append(select);
+            knobs.append(cell);
+        } else if (param.random) {
             add_knob(knobs, param.name, param.value, {
                 bipolar: param.bipolar,
                 label: full_label,
@@ -149,9 +176,11 @@ import('./pkg').catch(console.error).then((rust_module) => {
     };
 
     // Each section goes into its group: 'main' (with the buttons) or
-    // 'channel'. The groups wrap as units; see .section-group in index.html.
+    // 'channel', which sets the order. `data-columns` is how many grid
+    // columns the panel spans: one per knob, two per value + random pair.
     for (const section of SECTIONS) {
         const section_el = element('section', 'section');
+        section_el.dataset.columns = section.params.reduce((sum, param) => sum + (param.random ? 2 : 1), 0);
         const params_el = element('div', 'section-params');
         section_el.append(element('h2', 'section-title', section.title), params_el);
         for (const param of section.params) {
@@ -159,6 +188,71 @@ import('./pkg').catch(console.error).then((rust_module) => {
         }
         document.getElementById(`group-${section.group}`).append(section_el);
     }
+
+    // Keep the knobs in each row of panels level, without reserving room for
+    // three-line labels everywhere: every label in a row gets the height of
+    // that row's tallest label. Labels sit at the bottom of that space, so
+    // the knobs below them line up. Re-run when wrapping can change.
+    const control_sections = [...document.querySelectorAll('#controls .section')];
+    const align_label_rows = () => {
+        const rows = new Map();
+        for (const section of control_sections) {
+            const labels = [...section.querySelectorAll('.param-label')];
+            for (const label of labels) {
+                label.style.minHeight = '';
+            }
+            const top = Math.round(section.getBoundingClientRect().top);
+            rows.set(top, [...(rows.get(top) ?? []), ...labels]);
+        }
+        for (const labels of rows.values()) {
+            const tallest = Math.max(0, ...labels.map((label) => label.getBoundingClientRect().height));
+            for (const label of labels) {
+                label.style.minHeight = `${tallest}px`;
+            }
+        }
+    };
+
+    // The controls sit on one column grid (see .sections in index.html).
+    // Choose how many columns fit the window, then trim to the widest row so
+    // the app is exactly as wide as its widest row and stays centred. Panels
+    // are placed in order and move whole to the next row when they don't
+    // fit, the same rule the grid itself follows.
+    const COLUMN = 88; // must match --column in index.html
+    const PANEL_GAP = 8; // must match --panel-gap in index.html
+    const controls_grid = document.getElementById('controls');
+    const visualisations = document.querySelector('.output');
+    for (const panel of control_sections) {
+        panel.style.gridColumn = `span ${panel.dataset.columns}`;
+    }
+    const layout_grid = () => {
+        const style = getComputedStyle(controls_grid);
+        const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const available = document.documentElement.clientWidth - padding;
+        const spans = control_sections.map((panel) => Number(panel.dataset.columns));
+        const columns = Math.max(Math.max(...spans), Math.floor((available + PANEL_GAP) / (COLUMN + PANEL_GAP)));
+        let used = 0;
+        let widest_row = 0;
+        for (const span of spans) {
+            if (used + span > columns) {
+                used = 0;
+            }
+            used += span;
+            widest_row = Math.max(widest_row, used);
+        }
+        controls_grid.style.gridTemplateColumns = `repeat(${widest_row}, ${COLUMN}px)`;
+
+        // The visualisations use the full window width, up to the width the
+        // controls have when they all fit on one row.
+        const all_columns = spans.reduce((sum, span) => sum + span, 0);
+        const one_row_width = all_columns * (COLUMN + PANEL_GAP) - PANEL_GAP + padding;
+        visualisations.style.width = `${Math.min(document.documentElement.clientWidth, one_row_width)}px`;
+
+        align_label_rows();
+    };
+    window.addEventListener('resize', layout_grid);
+    // Label heights can change once fonts finish loading.
+    document.fonts.ready.then(layout_grid);
+    layout_grid();
 
     // The synth is created on the first start and then kept: stop pauses the
     // audio rather than destroying it, so the matrix weights survive.
@@ -190,7 +284,11 @@ import('./pkg').catch(console.error).then((rust_module) => {
     const randomise_button = document.getElementById('randomise');
     randomise_button.addEventListener('click', () => {
         for (const input of param_inputs) {
-            randomise_param(input);
+            // Only the knobs: dropdowns such as the channel count are left
+            // alone (changing it would reset the network).
+            if (input.type === 'range') {
+                randomise_param(input);
+            }
         }
     });
 

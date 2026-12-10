@@ -15,6 +15,9 @@
                 --knob-track: #bbb;
                 --knob-fill: var(--accent);
                 --knob-needle: var(--text);
+                /* Background of each section's panel, and the gap between panels. */
+                --panel: #f7f7f7;
+                --panel-gap: 8px;
                 --font: ui-monospace, 'SF Mono', Menlo, monospace;
             }
 
@@ -24,66 +27,70 @@
                 background: #fff;
                 color: var(--text);
                 font-family: var(--font);
-                font-size: 13px;
+                font-size: 12px;
             }
 
-            /* Sections sit side by side, each with a thin grey line on its
-               left, and wrap onto a new row when the window is narrow. */
-            /* The controls are in two groups that wrap as units: buttons and
-               Network and Output, then Phaser loop. When the window is too
-               narrow for both on one row, the second group moves to its own
-               row. Groups and sections grow to share any spare width, so every
-               row fills the full width of the app. */
+            /* The controls sit on one shared column grid, so knobs line up
+               vertically from row to row. Each knob takes one column
+               (--column wide), a value + random pair takes two, and the
+               buttons take two. Panels are exactly as wide as their columns
+               and move whole onto the next row when they don't fit, so rows
+               can end at different points. index.js sets how many columns
+               there are to suit the window. */
             .sections {
-                display: flex;
-                flex-wrap: wrap;
-                row-gap: 32px;
+                --column: 88px;
+                display: grid;
+                grid-template-columns: repeat(16, var(--column));
+                gap: var(--panel-gap);
                 padding: 32px 32px 0;
             }
+            /* The groups only set the order; the panels themselves sit on
+               the grid. */
             .section-group {
-                display: flex;
-                flex: 1 1 auto;
-                flex-wrap: wrap;
-                row-gap: 32px;
+                display: contents;
             }
-            /* The second group (Phaser loop) never splits; it wraps onto its
-               own row as a unit. */
-            .section-group.keep-together {
-                flex-wrap: nowrap;
-            }
-
-            /* Next to the buttons, Network takes (almost) all the spare space,
-               so the buttons keep their natural width. On a row of their own,
-               the buttons still fill it. */
-            #group-main .section:not(.section-buttons-only) {
-                flex-grow: 1000;
-            }
-            /* The buttons sit in the vertical middle of their section. The
-               top padding matches the bottom so the middle is the true middle
-               of the divider line. */
-            .section.section-buttons-only {
-                justify-content: center;
-                padding-top: 16px;
-            }
+            /* Each section is a light grey panel. */
             .section {
-                flex: 1 1 auto;
                 display: flex;
                 flex-direction: column;
-                align-items: center;
+                align-items: flex-start;
                 gap: 20px;
-                padding: 0 16px 16px;
-                border-left: 1px solid var(--knob-track);
+                padding: 16px;
+                background: var(--panel);
+            }
+            /* A control panel follows the grid's columns (subgrid): its title
+               runs along the top, and each parameter sits in its own column
+               or columns below. No side padding, so its columns line up
+               exactly with the panels in other rows. */
+            #controls .section:not(.section-buttons-only) {
+                display: grid;
+                grid-template-columns: subgrid;
+                align-content: start;
+                /* Keep the grid's own column gap: a subgrid with a different
+                   gap would shift its columns off the shared grid. */
+                column-gap: var(--panel-gap);
+                row-gap: 20px;
+                padding: 16px 0;
+            }
+            #controls .section-title {
+                grid-column: 1 / -1;
+                padding: 0 16px;
             }
             .section-title {
                 margin: 0;
                 color: var(--accent);
-                font-size: 13px;
+                font-size: 12px;
                 font-weight: normal;
             }
+            /* Parameters are placed straight into the panel's columns. */
             .section-params {
-                display: flex;
-                gap: 12px;
-                align-items: flex-start;
+                display: contents;
+            }
+            /* The buttons sit in the middle of their two-column panel. */
+            .section.section-buttons-only {
+                justify-content: center;
+                align-items: center;
+                padding: 16px 10px;
             }
             /* Transport buttons, stacked. */
             .section-buttons {
@@ -94,13 +101,13 @@
 
             input[type='button'] {
                 min-width: 140px;
-                padding: 8px 16px;
+                padding: 8px 12px;
                 border: 1.5px solid var(--accent);
                 border-radius: 0;
                 background: #fff;
                 color: var(--text);
                 font-family: var(--font);
-                font-size: 13px;
+                font-size: 12px;
                 cursor: pointer;
                 appearance: none;
             }
@@ -110,8 +117,12 @@
             input[type='button']:active {
                 background: var(--accent-active);
             }
-            input[type='button']:focus-visible {
-                outline: 1px dashed var(--accent);
+            /* Every focus effect (buttons, knobs, dropdowns) is the same: a
+               1px solid black outline, shown when focused from the keyboard. */
+            input[type='button']:focus-visible,
+            select:focus-visible,
+            .knob:focus-visible {
+                outline: 1px solid var(--text);
                 outline-offset: 2px;
             }
             /* The start/stop button is filled while audio is playing. */
@@ -120,28 +131,44 @@
                 color: #fff;
             }
 
-            /* One parameter: its name above its knob(s). Every name gets room
-               for three lines, the most any label wraps to, and sits at the
-               bottom of that space. So every knob starts at the same height,
-               whatever the name and however wide the browser's font is. */
+            /* One parameter: its name above its knob(s). It spans one grid
+               column (two for a value + random pair) and follows the grid
+               itself, so each knob is centred in a grid column. */
             .param {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 8px;
+                display: grid;
+                grid-template-columns: subgrid;
+                grid-column: span 1;
+                justify-items: center;
+                row-gap: 8px;
                 text-align: center;
             }
+            .param.param-pair {
+                grid-column: span 2;
+            }
+            /* Labels may be a little wider than a column (110px against
+               88px) so names like "cross-channel feedback" wrap onto two lines,
+               not three. The negative margins let a label overhang its column
+               evenly on both sides without widening it. */
             .param-label {
+                grid-column: 1 / -1;
                 display: flex;
                 align-items: flex-end;
                 justify-content: center;
-                min-height: calc(3 * 1.3em);
-                max-width: 110px;
+                width: 110px;
+                margin-inline: -11px;
                 line-height: 1.3;
             }
+            /* At a panel's left and right edges there is no room to overhang,
+               so the first and last labels stay within their column and wrap
+               onto two lines instead (e.g. "level / offset"). */
+            .section-params > .param:first-child .param-label,
+            .section-params > .param:last-child .param-label {
+                width: 100%;
+                margin-inline: 0;
+            }
+            /* The knobs go straight into the parameter's columns. */
             .param-knobs {
-                display: flex;
-                gap: 12px;
+                display: contents;
             }
             .knob-cell {
                 display: flex;
@@ -153,8 +180,36 @@
                in the caption text starts a new line. A line wider than the
                knob stays centred and extends a little into the gap either
                side, so it doesn't widen the column. */
+            /* A dropdown in a knob row, e.g. the channel count. The cell is
+               as tall as a knob so the dropdown sits level with the knobs. */
+            .select-cell {
+                display: flex;
+                align-items: center;
+                height: 48px;
+            }
+            /* The browser's own arrow can't be spaced, so it's replaced with
+               a drawn chevron: `padding-right` leaves room for it, and the
+               background position sets the space to its right. */
+            select {
+                appearance: none;
+                padding: 4px 28px 4px 8px;
+                border: 1px solid var(--accent);
+                border-radius: 0;
+                background: #fff
+                    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E")
+                    no-repeat right 10px center / 10px 6px;
+                color: var(--text);
+                font-family: var(--font);
+                font-size: 12px;
+                cursor: pointer;
+            }
+            /* No browser focus ring when clicked; the shared focus style
+               above applies when focused from the keyboard. */
+            select:focus:not(:focus-visible) {
+                outline: none;
+            }
             .knob-caption {
-                font-size: 11px;
+                font-size: 10px;
                 line-height: 1.3;
                 color: var(--text-muted);
                 text-align: center;
@@ -165,10 +220,6 @@
                 cursor: ns-resize;
                 touch-action: none;
                 outline: none;
-            }
-            .knob:focus-visible {
-                outline: 1px dashed var(--accent);
-                outline-offset: 2px;
             }
             .knob path,
             .knob line {
@@ -203,12 +254,17 @@
                rows; `width: 0` stops it widening the page before then. */
             /* `width: 0; min-width: 100%` makes this row exactly as wide as
                the controls above it without making the page any wider itself. */
+            /* The visualisations use the full window width, up to the width
+               the controls have when they all fit on one row (index.js sets
+               it), and are centred. So on smaller screens they stay as large
+               as possible, and on wide screens they line up with the
+               controls. */
             .output {
                 display: flex;
-                width: 0;
-                min-width: 100%;
+                gap: var(--panel-gap);
                 box-sizing: border-box;
-                padding: 32px 32px 48px;
+                margin: 0 auto;
+                padding: var(--panel-gap) 32px 48px;
             }
             .output .section {
                 flex: 1 1 0;
@@ -235,7 +291,7 @@
         <div class="layout">
         <main id="controls" class="sections">
             <div id="group-main" class="section-group">
-            <section class="section section-buttons-only">
+            <section class="section section-buttons-only" data-columns="2">
                 <div class="section-buttons">
                     <input id="play" type="button" value="start" />
                     <input
@@ -253,8 +309,9 @@
                 </div>
             </section>
             </div>
-            <div id="group-channel" class="section-group keep-together"></div>
+            <div id="group-channel" class="section-group"></div>
         </main>
+        </div>
 
         <div class="output">
             <section class="section">
@@ -265,7 +322,6 @@
                 <h2 class="section-title">Network state</h2>
                 <canvas id="network"></canvas>
             </section>
-        </div>
         </div>
     </body>
 </html>

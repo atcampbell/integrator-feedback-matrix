@@ -5,8 +5,16 @@ use crate::synth::Synth;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample, Stream};
 
-/// How many channels the feedback network has.
-const NUM_CHANNELS: u32 = 16;
+const CHANNEL_COUNTS: [u32; 8] = [2, 3, 4, 6, 8, 16, 32, 64];
+const DEFAULT_CHANNELS: u32 = 16;
+
+fn channel_count(params: &Params) -> u32 {
+    params
+        .get("num_channels")
+        .map(|value| value.round() as u32)
+        .filter(|count| CHANNEL_COUNTS.contains(count))
+        .unwrap_or(DEFAULT_CHANNELS)
+}
 
 pub fn start(
     params: Params,
@@ -22,15 +30,30 @@ pub fn start(
     let config = supported.config();
 
     match supported.sample_format() {
-        cpal::SampleFormat::I16 => {
-            build_stream::<i16>(&device, config, params, points, network_state, randomise_matrix)
-        }
-        cpal::SampleFormat::F32 => {
-            build_stream::<f32>(&device, config, params, points, network_state, randomise_matrix)
-        }
-        cpal::SampleFormat::U16 => {
-            build_stream::<u16>(&device, config, params, points, network_state, randomise_matrix)
-        }
+        cpal::SampleFormat::I16 => build_stream::<i16>(
+            &device,
+            config,
+            params,
+            points,
+            network_state,
+            randomise_matrix,
+        ),
+        cpal::SampleFormat::F32 => build_stream::<f32>(
+            &device,
+            config,
+            params,
+            points,
+            network_state,
+            randomise_matrix,
+        ),
+        cpal::SampleFormat::U16 => build_stream::<u16>(
+            &device,
+            config,
+            params,
+            points,
+            network_state,
+            randomise_matrix,
+        ),
         other => Err(format!("unsupported sample format: {:?}", other)),
     }
 }
@@ -49,7 +72,8 @@ where
     let sample_rate = config.sample_rate as f64;
     let channels = config.channels as usize;
 
-    let mut synth = Synth::new(sample_rate, NUM_CHANNELS);
+    let mut num_channels = channel_count(&params);
+    let mut synth = Synth::new(sample_rate, num_channels);
 
     let err_fn = |err| console::error_1(&format!("an error occurred on stream: {}", err).into());
 
@@ -57,6 +81,11 @@ where
         .build_output_stream(
             config,
             move |data: &mut [T], _| {
+                let wanted = channel_count(&params);
+                if wanted != num_channels {
+                    num_channels = wanted;
+                    synth = Synth::new(sample_rate, num_channels);
+                }
                 if randomise_matrix.take() {
                     synth.randomise_matrix();
                 }
