@@ -141,7 +141,7 @@ impl Synth {
     }
 
     fn set_delay_samps(&mut self, amount: f64) {
-        self.delay_samps = 1000f64.powf(amount.clamp(0.0, 1.0));
+        self.delay_samps = 2000f64.powf(amount.clamp(0.0, 1.0));
     }
 
     fn set_delay_feedback(&mut self, amount: f64) {
