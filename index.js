@@ -290,6 +290,13 @@ import('./pkg').catch(console.error).then((rust_module) => {
     const play_button = document.getElementById('play');
     play_button.addEventListener('click', () => {
         if (handle == null) {
+            // On iPhone and iPad, Web Audio is muted while the ringer switch
+            // is on silent. Declaring the page as media playback makes it play
+            // regardless, like a music app. Safari 16.4+ supports this; other
+            // browsers don't have `navigator.audioSession` and skip it.
+            if (navigator.audioSession) {
+                navigator.audioSession.type = 'playback';
+            }
             // Created inside a click because browsers only allow audio to
             // start from a user gesture.
             handle = rust_module.beep(
