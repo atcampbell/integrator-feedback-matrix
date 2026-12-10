@@ -2,20 +2,204 @@
 <html>
     <head>
         <meta charset="UTF-8" />
-        <title>cpal wasm template</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Integrator Feedback Matrix</title>
+        <style>
+            :root {
+                /* Monochrome: black on white, with greys for secondary detail. */
+                --accent: #000;
+                --accent-hover: #f0f0f0;
+                --accent-active: #e0e0e0;
+                --text: #000;
+                --text-muted: #666;
+                --knob-track: #bbb;
+                --knob-fill: var(--accent);
+                --knob-needle: var(--text);
+                --font: ui-monospace, 'SF Mono', Menlo, monospace;
+            }
+
+            body {
+                margin: 0;
+                background: #fff;
+                color: var(--text);
+                font-family: var(--font);
+                font-size: 13px;
+            }
+
+            /* Sections sit side by side, each with a dashed line on its
+               left, and wrap onto a new row when the window is narrow. */
+            .sections {
+                display: flex;
+                flex-wrap: wrap;
+                row-gap: 32px;
+                padding: 32px 32px 0;
+            }
+            .section {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 20px;
+                padding: 0 16px 16px;
+                border-left: 1.5px dashed var(--accent);
+            }
+            .section-title {
+                margin: 0;
+                color: var(--accent);
+                font-size: 13px;
+                font-weight: normal;
+            }
+            .section-params {
+                display: flex;
+                gap: 12px;
+                align-items: flex-start;
+            }
+            /* Transport buttons, stacked. */
+            .section-buttons {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            input[type='button'] {
+                min-width: 140px;
+                padding: 8px 16px;
+                border: 1.5px solid var(--accent);
+                border-radius: 0;
+                background: #fff;
+                color: var(--text);
+                font-family: var(--font);
+                font-size: 13px;
+                cursor: pointer;
+                appearance: none;
+            }
+            input[type='button']:hover {
+                background: var(--accent-hover);
+            }
+            input[type='button']:active {
+                background: var(--accent-active);
+            }
+            input[type='button']:focus-visible {
+                outline: 1px dashed var(--accent);
+                outline-offset: 2px;
+            }
+            /* The start/stop button is filled while audio is playing. */
+            input[type='button'].active {
+                background: var(--accent);
+                color: #fff;
+            }
+
+            /* One parameter: its name above its knob(s). Every name gets room
+               for three lines, the most any label wraps to, and sits at the
+               bottom of that space. So every knob starts at the same height,
+               whatever the name and however wide the browser's font is. */
+            .param {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 8px;
+                text-align: center;
+            }
+            .param-label {
+                display: flex;
+                align-items: flex-end;
+                justify-content: center;
+                min-height: calc(3 * 1.3em);
+                max-width: 110px;
+                line-height: 1.3;
+            }
+            .param-knobs {
+                display: flex;
+                gap: 12px;
+            }
+            .knob-cell {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                width: 56px;
+            }
+            /* Captions keep each line whole (no wrapping mid-phrase); a "\n"
+               in the caption text starts a new line. A line wider than the
+               knob stays centred and extends a little into the gap either
+               side, so it doesn't widen the column. */
+            .knob-caption {
+                font-size: 11px;
+                line-height: 1.3;
+                color: var(--text-muted);
+                text-align: center;
+                white-space: pre;
+            }
+
+            .knob {
+                cursor: ns-resize;
+                touch-action: none;
+                outline: none;
+            }
+            .knob:focus-visible {
+                outline: 1px dashed var(--accent);
+                outline-offset: 2px;
+            }
+            .knob path,
+            .knob line {
+                fill: none;
+                stroke-width: 1.5;
+                stroke-linecap: round;
+            }
+            .knob .knob-track {
+                stroke: var(--knob-track);
+            }
+            .knob .knob-fill {
+                stroke: var(--knob-fill);
+            }
+            .knob .knob-needle,
+            .knob .knob-centre {
+                stroke: var(--knob-needle);
+            }
+
+            /* Output scope. */
+            .output {
+                display: flex;
+                padding: 32px 32px 48px;
+            }
+            .output .section {
+                align-items: flex-start;
+            }
+            #scope {
+                width: 360px;
+                height: 360px;
+                background: #fff;
+                border: 1px solid var(--accent);
+            }
+        </style>
     </head>
     <body>
-        <div>
-            <input id="play" type="button" value="start" />
+        <!-- The Transport section is fixed; index.js adds a section after it for
+             each entry in its SECTIONS list. -->
+        <main id="controls" class="sections">
+            <section class="section">
+                <h2 class="section-title">Transport</h2>
+                <div class="section-buttons">
+                    <input id="play" type="button" value="start" />
+                    <input
+                        id="randomise-matrix"
+                        type="button"
+                        value="randomise network"
+                        title="New matrix weights, channel levels and random offsets"
+                    />
+                    <input
+                        id="randomise"
+                        type="button"
+                        value="randomise controls"
+                        title="Move every knob to a random value"
+                    />
+                </div>
+            </section>
+        </main>
+
+        <div class="output">
+            <section class="section">
+                <h2 class="section-title">Output</h2>
+                <canvas id="scope" width="500" height="500"></canvas>
+            </section>
         </div>
-        <div>
-            <input id="randomise-matrix" type="button" value="randomise network (matrix weights + channel levels + random offsets)" />
-        </div>
-        <div>
-            <input id="randomise" type="button" value="randomise sliders" />
-        </div>
-        <!-- Parameter sliders are generated by index.js from its PARAMS list. -->
-        <div id="params"></div>
-        <canvas id="scope" width="500" height="500" style="background: #000"></canvas>
     </body>
 </html>

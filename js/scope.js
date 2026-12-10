@@ -2,7 +2,10 @@
 // Knows nothing about wasm: it just draws matching arrays of horizontal and
 // vertical values. The caller picks which axes those are.
 
-// Opacity of the black layer painted each frame; lower = longer trails.
+// Black lines on a white background.
+const BACKGROUND = '#fff';
+const LINE = '#000';
+// Opacity of the white layer `fade` paints each frame; lower = longer trails.
 const FADE = 0.05;
 
 // h_range / v_range: [min, max] of the values drawn on each axis.
@@ -20,13 +23,14 @@ export function createScope(canvas, h_range, v_range) {
     return {
         // Fade out what's already drawn. Call once per animation frame.
         fade() {
-            ctx.fillStyle = `rgba(0, 0, 0, ${FADE})`;
+            ctx.fillStyle = `rgba(255, 255, 255, ${FADE})`;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
         },
 
         // Draw a line through the points (hs[i], vs[i]), continuing from the
         // last call.
         draw(hs, vs) {
+            ctx.fillStyle = BACKGROUND;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             const n = Math.min(hs.length, vs.length);
@@ -34,7 +38,7 @@ export function createScope(canvas, h_range, v_range) {
                 return;
             }
 
-            ctx.strokeStyle = '#0f0';
+            ctx.strokeStyle = LINE;
             ctx.lineWidth = 1;
             ctx.beginPath();
             const start = last_point ?? toPx(hs[0], vs[0]);

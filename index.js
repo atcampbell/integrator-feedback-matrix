@@ -1,4 +1,5 @@
 import { createScope } from './js/scope.js';
+import { createKnob } from './js/knob.js';
 
 import('./pkg').catch(console.error).then((rust_module) => {
     const SCOPE_ZOOM = 1;
@@ -13,52 +14,110 @@ import('./pkg').catch(console.error).then((rust_module) => {
 
     const scope = createScope(document.getElementById('scope'), AXIS_RANGE[SCOPE_H], AXIS_RANGE[SCOPE_V]);
 
-    // Every parameter slider is generated from this list. Each value is 0–1
-    // and is mapped to the real range in Rust. `random: true` adds a random
-    // slider, sent to Rust as `<name>_random`, which gives each channel its own
-    // random offset; it starts at `random_value` (default 0).
-    const PARAMS = [
-        { name: 'integrator', label: 'integrator level coefficients', value: 0, random: true },
-        { name: 'phaser_feedback', label: 'phaser feedback', value: 0.75 },
-        { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },
-        // random 1 gives every channel its own random coefficient across the
-        // whole -1 → 1 range.
-        { name: 'phaser_coefficients', label: 'phaser coefficients', value: 0.5, random: true, random_value: 1 },
-        { name: 'drive', label: 'drive', value: 0.5 },
-        { name: 'channel_level_offset', label: 'channel level offset', value: 0 },
-        { name: 'delay_samps', label: 'phaser delay time', value: 0.8, random: true },
-        { name: 'delay_feedback', label: 'phaser delay feedback', value: 0.5 },
+    // Every parameter knob is generated from this list, one section per entry,
+    // placed after the Transport section in index.html. Labels are short
+    // because the section title gives the context; screen readers get the
+    // section title plus the label.
+    //
+    // Each value is 0–1 and is mapped to the real range in Rust.
+    // `bipolar: true` marks parameters that Rust maps to -1 → 1 (0.5 is zero):
+    // their knob has a centre marker and fills from the centre. `random: true`
+    // adds a random knob, sent to Rust as `<name>_random`, which gives each
+    // channel its own random offset; it starts at `random_value` (default 0).
+    const SECTIONS = [
+        {
+            title: 'Network',
+            params: [
+                { name: 'integrator', label: 'integrator level coefficients', value: 0, random: true },
+                { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },
+                { name: 'channel_level_offset', label: 'channel level offset', value: 0 },
+                { name: 'drive', label: 'drive', value: 0.5 },
+            ],
+        },
+        {
+            title: 'Phaser',
+            params: [
+                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
+                // random 1 gives every channel its own random coefficient
+                // across the whole -1 → 1 range.
+                {
+                    name: 'phaser_coefficients',
+                    label: 'coefficients',
+                    value: 0.5,
+                    bipolar: true,
+                    random: true,
+                    random_value: 1,
+                },
+            ],
+        },
+        {
+            title: 'Phaser delay',
+            params: [
+                { name: 'delay_samps', label: 'time', value: 0, random: true },
+                { name: 'delay_feedback', label: 'feedback', value: 0.5, bipolar: true },
+            ],
+        },
     ];
 
-    // Add a 0–1 slider and its value display to `row`, optionally preceded by
-    // a small label such as "random".
-    const add_slider = (row, name, value, sublabel) => {
-        if (sublabel != null) {
-            row.append(` ${sublabel} `);
+    const element = (tag, class_name, text) => {
+        const el = document.createElement(tag);
+        el.className = class_name;
+        if (text != null) {
+            el.textContent = text;
+        }
+        return el;
+    };
+
+    // Add a knob to `container`, backed by a hidden 0–1 range input that
+    // carries the `data-param` name. `caption` (e.g. "value") is shown under
+    // the knob; a "\n" in it starts a new line. `tooltip`, if given, appears
+    // when hovering over the knob and its caption.
+    const add_knob = (container, name, value, { bipolar = false, label, caption, tooltip } = {}) => {
+        const cell = element('div', 'knob-cell');
+        if (tooltip != null) {
+            cell.title = tooltip;
         }
         const input = document.createElement('input');
         Object.assign(input, { id: name, type: 'range', min: 0, max: 1, step: 0.001, value });
         input.dataset.param = name;
-        const display = document.createElement('span');
-        display.id = `${name}-value`;
-        display.textContent = value;
-        row.append(input, display);
+        cell.append(input);
+        createKnob(input, { bipolar, label });
+        if (caption != null) {
+            cell.append(element('div', 'knob-caption', caption));
+        }
+        container.append(cell);
     };
 
-    const params_container = document.getElementById('params');
-    for (const param of PARAMS) {
-        const row = document.createElement('div');
-        const label = document.createElement('label');
-        label.htmlFor = param.name;
-        label.textContent = param.label;
-        row.append(label, ' ');
-        if (param.random) {
-            add_slider(row, param.name, param.value, 'value');
-            add_slider(row, `${param.name}_random`, param.random_value ?? 0, 'random');
-        } else {
-            add_slider(row, param.name, param.value);
+    const controls = document.getElementById('controls');
+    for (const section of SECTIONS) {
+        const section_el = element('section', 'section');
+        const params_el = element('div', 'section-params');
+        section_el.append(element('h2', 'section-title', section.title), params_el);
+
+        for (const param of section.params) {
+            const full_label = `${section.title} ${param.label}`;
+            const group = element('div', 'param');
+            const knobs = element('div', 'param-knobs');
+            group.append(element('div', 'param-label', param.label), knobs);
+
+            if (param.random) {
+                add_knob(knobs, param.name, param.value, {
+                    bipolar: param.bipolar,
+                    label: full_label,
+                    caption: 'value',
+                });
+                // The random amount is always 0–1: how far each channel can move.
+                add_knob(knobs, `${param.name}_random`, param.random_value ?? 0, {
+                    label: `${full_label} random offset per channel`,
+                    caption: 'random\nper channel',
+                    tooltip: 'Random offset per channel',
+                });
+            } else {
+                add_knob(knobs, param.name, param.value, { bipolar: param.bipolar, label: full_label });
+            }
+            params_el.append(group);
         }
-        params_container.append(row);
+        controls.append(section_el);
     }
 
     // The synth is created on the first start and then kept: stop pauses the
@@ -84,6 +143,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
             playing = true;
         }
         play_button.value = playing ? 'stop' : 'start';
+        play_button.classList.toggle('active', playing);
     });
 
     // Move every parameter slider to a random point in its range.
@@ -105,7 +165,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
 
     // Every element with a `data-param="name"` attribute is sent to Rust under
     // that name. An element with the id `<name>-value`, if there is one, shows
-    // the current value.
+    // the current value (the knobs don't have one).
     const param_inputs = [...document.querySelectorAll('[data-param]')];
     const param_value = (input) => parseFloat(input.value);
 
