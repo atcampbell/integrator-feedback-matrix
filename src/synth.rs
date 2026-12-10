@@ -12,6 +12,8 @@ use web_sys::js_sys::Math::random;
 const INTEGRATOR_COEF: f64 = 0.99;
 const ALLPASS_CHANNELS: u32 = 16;
 const PARAM_SLEW: f64 = 0.999;
+const DAMPING_MAX_HZ: f64 = 20_000.0;
+const DAMPING_MIN_HZ: f64 = 200.0;
 
 fn stereo_position(channel: usize, num_channels: usize) -> f64 {
     if num_channels > 1 {
@@ -87,6 +89,10 @@ pub struct Synth {
     integrator_coefficients: RandomParam,
     phaser_feedback: f64,
     phaser_feedback_smoothing: Integrator,
+    phaser_damping_hz: f64,
+    phaser_damping_smoothing: Integrator,
+    phaser_depth: f64,
+    phaser_depth_smoothing: Integrator,
     phaser_coefficients: RandomParam,
     channel_level_offset: f64,
     channel_level_offset_smoothing: Integrator,
@@ -117,6 +123,10 @@ impl Synth {
             integrator_coefficients: RandomParam::new(num_channels as usize, 0.0),
             phaser_feedback: 0.0,
             phaser_feedback_smoothing: Integrator::with_value(PARAM_SLEW, 0.0),
+            phaser_damping_hz: DAMPING_MAX_HZ,
+            phaser_damping_smoothing: Integrator::with_value(PARAM_SLEW, DAMPING_MAX_HZ),
+            phaser_depth: 1.0,
+            phaser_depth_smoothing: Integrator::with_value(PARAM_SLEW, 1.0),
             phaser_coefficients: RandomParam::new(num_channels as usize, 0.5),
             channel_level_offset: 0.0,
             channel_level_offset_smoothing: Integrator::with_value(PARAM_SLEW, 0.0),
@@ -134,6 +144,12 @@ impl Synth {
         );
         if let Some(amount) = params.get("phaser_feedback") {
             self.set_phaser_feedback(amount);
+        }
+        if let Some(amount) = params.get("phaser_damping") {
+            self.set_phaser_damping(amount);
+        }
+        if let Some(amount) = params.get("phaser_depth") {
+            self.set_phaser_depth(amount);
         }
         if let Some(amount) = params.get("cross_feedback") {
             self.set_cross_feedback(amount);
@@ -217,6 +233,15 @@ impl Synth {
         self.phaser_feedback = amount.clamp(0.0, 1.0) * 2.0 - 1.0;
     }
 
+    fn set_phaser_depth(&mut self, amount: f64) {
+        self.phaser_depth = amount.clamp(0.0, 1.0) * 2.0 - 1.0;
+    }
+
+    fn set_phaser_damping(&mut self, amount: f64) {
+        self.phaser_damping_hz =
+            DAMPING_MAX_HZ * (DAMPING_MIN_HZ / DAMPING_MAX_HZ).powf(amount.clamp(0.0, 1.0));
+    }
+
     pub fn randomise_matrix(&mut self) {
         self.matrix.randomise();
         for channel in self.channels.iter_mut() {
@@ -248,6 +273,10 @@ impl Synth {
         self.phaser_coefficients.tick();
         let delay_feedback = self.delay_feedback_smoothing.process(self.delay_feedback);
         let phaser_feedback = self.phaser_feedback_smoothing.process(self.phaser_feedback);
+        let phaser_damping_hz = self
+            .phaser_damping_smoothing
+            .process(self.phaser_damping_hz);
+        let phaser_depth = self.phaser_depth_smoothing.process(self.phaser_depth);
 
         let mut left = 0.0;
         let mut right = 0.0;
@@ -257,6 +286,8 @@ impl Synth {
             channel.allpass.set_delay_samps(delay_samps);
             channel.allpass.set_delay_feedback(delay_feedback);
             channel.allpass.set_feedback(phaser_feedback);
+            channel.allpass.set_damping_hz(phaser_damping_hz);
+            channel.allpass.set_depth(phaser_depth);
             channel
                 .allpass
                 .set_coefficient(Self::phaser_coefficient_from_amount(

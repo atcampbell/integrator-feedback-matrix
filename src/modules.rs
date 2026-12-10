@@ -6,6 +6,7 @@ pub mod dc_block;
 pub mod delay;
 pub mod delay_line;
 pub mod integrator;
+mod lowpass;
 pub mod matrix;
 pub mod phaser;
 pub mod random_param;

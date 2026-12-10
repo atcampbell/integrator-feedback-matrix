@@ -63,6 +63,11 @@ import('./pkg').catch(console.error).then((rust_module) => {
                     random_value: 0.5,
                 },
                 { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
+                // 0 = no damping (20kHz cutoff), 1 = heavy damping (200Hz).
+                { name: 'phaser_damping', label: 'damping', value: 0 },
+                // Bipolar: centre = dry only, right = full phaser (the
+                // default), left = inverted wet ("negative" phaser).
+                { name: 'phaser_depth', label: 'depth', value: 1, bipolar: true },
             ],
         },
         {

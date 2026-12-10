@@ -1,5 +1,6 @@
 use crate::modules::dc_block::DcBlock;
 use crate::modules::delay_line::DelayLine;
+use crate::modules::lowpass::Lowpass;
 
 // TODO move into own file
 pub struct Allpass {
@@ -37,6 +38,8 @@ pub struct Phaser {
     delay: DelayLine,
     delay_samps: f64,
     delay_feedback: f64,
+    damping: Lowpass,
+    depth: f64,
 }
 
 impl Phaser {
@@ -55,6 +58,8 @@ impl Phaser {
             delay: DelayLine::new(sample_rate as usize),
             delay_samps: 250.0,
             delay_feedback: 0.99,
+            damping: Lowpass::new(sample_rate),
+            depth: 1.0,
         }
     }
 
@@ -68,6 +73,14 @@ impl Phaser {
 
     pub fn set_delay_feedback(&mut self, delay_feedback: f64) {
         self.delay_feedback = delay_feedback.clamp(-0.99, 0.99);
+    }
+
+    pub fn set_damping_hz(&mut self, hz: f64) {
+        self.damping.set_cutoff_hz(hz);
+    }
+
+    pub fn set_depth(&mut self, depth: f64) {
+        self.depth = depth.clamp(-1.0, 1.0);
     }
 
     pub fn set_coefficient(&mut self, g: f64) {
@@ -87,10 +100,10 @@ impl Phaser {
         let delayed = self.delay.read(self.delay_samps);
         let v = out + self.delay_feedback * delayed;
         self.delay.write(v);
-        out = -self.delay_feedback * v + delayed;
+        let wet = -self.delay_feedback * v + delayed;
 
-        out += input;
-        self.value = self.dc_block.process(out);
-        out
+        self.value = self.damping.process(self.dc_block.process(input + wet));
+
+        input + self.depth * wet
     }
 }
