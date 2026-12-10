@@ -63,10 +63,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
             title: 'Output',
             group: 'main',
             params: [
-                // Bipolar: centre = dry only, right = full phaser (the
-                // default), left = inverted wet ("negative" phaser).
-                { name: 'phaser_depth', label: 'depth', value: 1, bipolar: true },
-                { name: 'drive', label: 'drive', value: 0.5 },
+                { name: 'drive', label: 'drive', value: 0.5, random: true },
                 { name: 'channel_level_offset', label: 'level offset', value: 0 },
             ],
         },
@@ -85,13 +82,17 @@ import('./pkg').catch(console.error).then((rust_module) => {
                     random_value: 0.5,
                 },
                 // How much goes round the whole loop: resonance.
-                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
+                { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true, random: true },
                 // The allpass delay inside the loop.
                 { name: 'delay_samps', label: 'delay', value: 0, random: true, random_value: 0.5 },
                 // The allpass delay's own feedback: smears repeats into a wash.
-                { name: 'delay_feedback', label: 'diffusion', value: 0.5, bipolar: true },
+                { name: 'delay_feedback', label: 'diffusion', value: 0.5, bipolar: true, random: true },
                 // 0 = no damping (20kHz cutoff), 1 = heavy damping (200Hz).
-                { name: 'phaser_damping', label: 'damping', value: 0 },
+                { name: 'phaser_damping', label: 'damping', value: 0, random: true },
+                // How much of the phaser is heard. Bipolar: centre = dry only,
+                // right = full phaser (the default), left = inverted wet
+                // ("negative" phaser).
+                { name: 'phaser_depth', label: 'depth', value: 1, bipolar: true, random: true },
             ],
         },
     ];
