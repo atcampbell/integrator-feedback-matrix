@@ -71,6 +71,12 @@ pub struct Synth {
     delay_samps_smoothing: Integrator,
     delay_feedback: f64,
     delay_feedback_smoothing: Integrator,
+    integrator_coefficient: f64,
+    integrator_coefficient_smoothing: Integrator,
+    phaser_feedback: f64,
+    phaser_feedback_smoothing: Integrator,
+    phaser_coefficient_offset: f64,
+    phaser_coefficient_offset_smoothing: Integrator,
 }
 
 impl Synth {
@@ -98,6 +104,12 @@ impl Synth {
             delay_samps_smoothing: Integrator::with_value(PARAM_SLEW, 1.0),
             delay_feedback: 0.0,
             delay_feedback_smoothing: Integrator::with_value(PARAM_SLEW, 0.0),
+            integrator_coefficient: INTEGRATOR_COEF,
+            integrator_coefficient_smoothing: Integrator::with_value(PARAM_SLEW, INTEGRATOR_COEF),
+            phaser_feedback: 0.0,
+            phaser_feedback_smoothing: Integrator::with_value(PARAM_SLEW, 0.0),
+            phaser_coefficient_offset: 0.0,
+            phaser_coefficient_offset_smoothing: Integrator::with_value(PARAM_SLEW, 0.0),
         }
     }
 
@@ -152,25 +164,16 @@ impl Synth {
     }
 
     fn set_phaser_coefficient_offset(&mut self, amount: f64) {
-        let offset = amount.clamp(0.0, 1.0) * 2.0 - 1.0;
-        for channel in self.channels.iter_mut() {
-            channel.allpass.set_coefficient_offset(offset);
-        }
+        self.phaser_coefficient_offset = amount.clamp(0.0, 1.0) * 2.0 - 1.0;
     }
 
     fn set_phaser_feedback(&mut self, amount: f64) {
-        let feedback = amount.clamp(0.0, 1.0) * 2.0 - 1.0;
-        for channel in self.channels.iter_mut() {
-            channel.allpass.set_feedback(feedback);
-        }
+        self.phaser_feedback = amount.clamp(0.0, 1.0) * 2.0 - 1.0;
     }
 
     fn set_integrator_coefficient(&mut self, amount: f64) {
         let x = 1.0 + 2.2 * amount.clamp(0.0, 1.0);
-        let coefficient = 1.0 - 10f64.powf(-x);
-        for channel in self.channels.iter_mut() {
-            channel.integrator.set_coefficient(coefficient);
-        }
+        self.integrator_coefficient = 1.0 - 10f64.powf(-x);
     }
 
     pub fn randomise_matrix(&mut self) {
@@ -194,6 +197,13 @@ impl Synth {
         let drive = self.drive_smoothing.process(self.drive);
         let delay_samps = self.delay_samps_smoothing.process(self.delay_samps);
         let delay_feedback = self.delay_feedback_smoothing.process(self.delay_feedback);
+        let integrator_coefficient = self
+            .integrator_coefficient_smoothing
+            .process(self.integrator_coefficient);
+        let phaser_feedback = self.phaser_feedback_smoothing.process(self.phaser_feedback);
+        let phaser_coefficient_offset = self
+            .phaser_coefficient_offset_smoothing
+            .process(self.phaser_coefficient_offset);
 
         let mut left = 0.0;
         let mut right = 0.0;
@@ -201,6 +211,11 @@ impl Synth {
         for (channel, &m) in self.channels.iter_mut().zip(matrix_outs) {
             channel.allpass.set_delay_samps(delay_samps);
             channel.allpass.set_delay_feedback(delay_feedback);
+            channel.allpass.set_feedback(phaser_feedback);
+            channel
+                .allpass
+                .set_coefficient_offset(phaser_coefficient_offset);
+            channel.integrator.set_coefficient(integrator_coefficient);
             let out = channel.process(m, drive);
             left += out * channel.pan_left;
             right += out * channel.pan_right;
