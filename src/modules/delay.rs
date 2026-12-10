@@ -1,5 +1,5 @@
-use crate::dc_block::DcBlock;
-use crate::delay_line::DelayLine;
+use crate::modules::dc_block::DcBlock;
+use crate::modules::delay_line::DelayLine;
 
 const MAX_DELAY_MS: f64 = 5000.0;
 
@@ -28,7 +28,9 @@ impl Delay {
 
         let delay_time_samps = ms_to_samps(sample_rate, delay_time_ms) % max_delay_samps;
 
-        web_sys::console::error_1(&format!("Delay buffer len samps: {}", max_delay_samps as usize).into());
+        web_sys::console::error_1(
+            &format!("Delay buffer len samps: {}", max_delay_samps as usize).into(),
+        );
         web_sys::console::error_1(&format!("Delay time samps: {}", delay_time_samps).into());
 
         Delay {
@@ -48,7 +50,9 @@ impl Delay {
 
     pub fn process(&mut self, input: f64) -> f64 {
         // read first, then write: the order a feedback loop needs
-        let delayed_sig = self.dc_block.process(self.delay_line.read(self.delay_time_samps));
+        let delayed_sig = self
+            .dc_block
+            .process(self.delay_line.read(self.delay_time_samps));
         let mut out = input + (delayed_sig * self.feedback);
         self.delay_line.write(out);
         out = crossfade(input, out, self.balance);

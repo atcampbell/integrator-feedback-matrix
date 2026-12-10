@@ -1,4 +1,4 @@
-use crate::delay_line::DelayLine;
+use crate::modules::delay_line::DelayLine;
 
 pub struct CombEnharmonic {
     comb_delay: DelayLine,
@@ -22,8 +22,8 @@ impl CombEnharmonic {
             comb_feedback: 0.99,
             allpass_coef: 0.99,
             direct_gain: 0.99,
-            comb_delay_samps: 40.0,
-            allpass_delay_samps: 1.0,
+            comb_delay_samps: 150.0,
+            allpass_delay_samps: 5.0,
         }
     }
 

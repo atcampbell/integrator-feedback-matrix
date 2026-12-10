@@ -1,6 +1,5 @@
-use crate::dc_block::DcBlock;
-use crate::delay::ms_to_samps;
-use crate::delay_line::DelayLine;
+use crate::modules::dc_block::DcBlock;
+use crate::modules::delay_line::DelayLine;
 
 pub struct CombFilter {
     delay_time_samps: f64,
@@ -29,16 +28,14 @@ impl CombFilter {
             sample_rate,
             delay_time_samps,
             ff_delay,
-            fb_delay
-            // balance,
-            // delay_time_samps,
+            fb_delay, // balance,
+                      // delay_time_samps,
         }
     }
 
     pub fn process(&mut self, input: f64) -> f64 {
         let ff = self.ff_delay.read(self.delay_time_samps);
         self.ff_delay.write(input * self.feedforward);
-
 
         let y = input + ff + self.fb_delay.read(self.delay_time_samps);
         self.fb_delay.write(y * self.feedback);

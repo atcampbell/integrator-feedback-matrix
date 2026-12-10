@@ -1,5 +1,10 @@
 pub mod biquad;
+pub mod comb_enharmonic;
+pub mod comb_filter;
+pub mod comb_multi;
 pub mod dc_block;
+pub mod delay;
+pub mod delay_line;
 pub mod integrator;
 pub mod matrix;
 pub mod phaser;

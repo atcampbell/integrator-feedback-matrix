@@ -1,6 +1,8 @@
 use crate::modules::dc_block::DcBlock;
+use crate::modules::delay_line::DelayLine;
 use web_sys::js_sys::Math::random;
 
+// TODO move into own file
 pub struct Allpass {
     prev: f64,
     g: f64,
@@ -23,7 +25,8 @@ impl Allpass {
     }
 }
 
-fn crossfade(in1: f64, in2: f64, crossfade: f64) -> f64 {
+// TODO move into utils package
+pub fn crossfade(in1: f64, in2: f64, crossfade: f64) -> f64 {
     ((1.0 - crossfade) * in1) + (crossfade * in2)
 }
 
@@ -31,9 +34,11 @@ pub struct Phaser {
     allpass: Vec<Allpass>,
     base_g: f64,
     feedback: f64,
-    sample_rate: f64,
     value: f64,
     dc_block: DcBlock,
+    delay: DelayLine,
+    delay_samps: f64,
+    delay_feedback: f64,
 }
 
 impl Phaser {
@@ -49,13 +54,23 @@ impl Phaser {
             value: 0.0,
             dc_block: DcBlock::new(sample_rate),
             feedback,
-            sample_rate,
             allpass,
+            delay: DelayLine::new(sample_rate as usize),
+            delay_samps: 250.0,
+            delay_feedback: 0.99,
         }
     }
 
     pub fn set_feedback(&mut self, feedback: f64) {
         self.feedback = feedback;
+    }
+
+    pub fn set_delay_samps(&mut self, delay_samps: f64) {
+        self.delay_samps = delay_samps.max(1.0);
+    }
+
+    pub fn set_delay_feedback(&mut self, delay_feedback: f64) {
+        self.delay_feedback = delay_feedback.clamp(-1.0, 1.0);
     }
 
     pub fn set_coefficient_offset(&mut self, offset: f64) {
@@ -71,6 +86,11 @@ impl Phaser {
         for filter in self.allpass.iter_mut() {
             out = filter.process(out);
         }
+
+        let delayed = self.delay.read(self.delay_samps);
+        let v = out + self.delay_feedback * delayed;
+        self.delay.write(v);
+        out = -self.delay_feedback * v + delayed;
 
         out += input;
         self.value = self.dc_block.process(out);

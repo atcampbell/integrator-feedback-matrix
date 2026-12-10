@@ -13,6 +13,14 @@ impl Integrator {
         }
     }
 
+    pub fn with_value(coefficient: f64, value: f64) -> Integrator {
+        Integrator {
+            coefficient,
+            input: 0.0,
+            value,
+        }
+    }
+
     pub fn set_coefficient(&mut self, coefficient: f64) {
         self.coefficient = coefficient
     }

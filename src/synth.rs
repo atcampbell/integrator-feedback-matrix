@@ -5,6 +5,7 @@ use crate::modules::phaser::Phaser;
 use crate::shared_params::{Params, PointWriter};
 use std::f64::consts::FRAC_PI_2;
 // TODO not using rusts random here update to use rand::random
+use crate::modules::comb_multi::CombMulti;
 use web_sys::js_sys::Math::random;
 
 const INTEGRATOR_COEF: f64 = 0.99;
@@ -26,6 +27,7 @@ pub struct Channel {
     level: f64,
     level_smoothing: Integrator,
     level_offset: f64,
+    comb: CombMulti,
 }
 
 impl Channel {
@@ -44,6 +46,7 @@ impl Channel {
             level: 1.0,
             level_smoothing: Integrator::new(LEVEL_SLEW),
             level_offset: random(),
+            comb: CombMulti::new(sample_rate, ALLPASS_CHANNELS),
         }
     }
 
@@ -64,6 +67,10 @@ pub struct Synth {
     cross_feedback_smoothing: Integrator,
     drive: f64,
     drive_smoothing: Integrator,
+    delay_samps: f64,
+    delay_samps_smoothing: Integrator,
+    delay_feedback: f64,
+    delay_feedback_smoothing: Integrator,
 }
 
 impl Synth {
@@ -87,6 +94,10 @@ impl Synth {
             cross_feedback_smoothing: Integrator::new(PARAM_SLEW),
             drive: 1.0,
             drive_smoothing: Integrator::new(PARAM_SLEW),
+            delay_samps: 1.0,
+            delay_samps_smoothing: Integrator::with_value(PARAM_SLEW, 1.0),
+            delay_feedback: 0.0,
+            delay_feedback_smoothing: Integrator::with_value(PARAM_SLEW, 0.0),
         }
     }
 
@@ -109,6 +120,20 @@ impl Synth {
         if let Some(amount) = params.get("channel_level_offset") {
             self.set_channel_level_offset(amount);
         }
+        if let Some(amount) = params.get("delay_samps") {
+            self.set_delay_samps(amount);
+        }
+        if let Some(amount) = params.get("delay_feedback") {
+            self.set_delay_feedback(amount);
+        }
+    }
+
+    fn set_delay_samps(&mut self, amount: f64) {
+        self.delay_samps = 1000f64.powf(amount.clamp(0.0, 1.0));
+    }
+
+    fn set_delay_feedback(&mut self, amount: f64) {
+        self.delay_feedback = amount.clamp(0.0, 1.0) * 2.0 - 1.0;
     }
 
     fn set_channel_level_offset(&mut self, amount: f64) {
@@ -167,17 +192,21 @@ impl Synth {
 
         let matrix_outs = self.matrix.get_outs();
         let drive = self.drive_smoothing.process(self.drive);
+        let delay_samps = self.delay_samps_smoothing.process(self.delay_samps);
+        let delay_feedback = self.delay_feedback_smoothing.process(self.delay_feedback);
 
         let mut left = 0.0;
         let mut right = 0.0;
 
         for (channel, &m) in self.channels.iter_mut().zip(matrix_outs) {
+            channel.allpass.set_delay_samps(delay_samps);
+            channel.allpass.set_delay_feedback(delay_feedback);
             let out = channel.process(m, drive);
             left += out * channel.pan_left;
             right += out * channel.pan_right;
         }
 
-        let gain = 0.3 / (self.channels.len() as f64).sqrt();
+        let gain = 0.6 / (self.channels.len() as f64).sqrt();
         let left_out = to_audio_f32(left * gain);
         let right_out = to_audio_f32(right * gain);
 
