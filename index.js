@@ -30,7 +30,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
     const network_view = createNetworkView(document.getElementById('network'));
 
     // Every parameter knob is generated from this list, one section per entry,
-    // placed after the Transport section in index.html. Labels are short
+    // added to the group in index.html named by `group`. Labels are short
     // because the section title gives the context; screen readers get the
     // section title plus the label.
     //
@@ -42,8 +42,9 @@ import('./pkg').catch(console.error).then((rust_module) => {
     const SECTIONS = [
         {
             title: 'Network',
+            group: 'main',
             params: [
-                { name: 'integrator', label: 'integrator level coefficients', value: 0, random: true },
+                { name: 'integrator', label: 'integrator coefficients', value: 0, random: true },
                 { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },
                 { name: 'channel_level_offset', label: 'channel level offset', value: 0 },
                 { name: 'drive', label: 'drive', value: 0.5 },
@@ -51,24 +52,24 @@ import('./pkg').catch(console.error).then((rust_module) => {
         },
         {
             title: 'Phaser',
+            group: 'phaser',
             params: [
-                // random 1 gives every channel its own random coefficient
-                // across the whole -1 → 1 range.
                 {
                     name: 'phaser_coefficients',
                     label: 'coefficients',
                     value: 0.5,
                     bipolar: true,
                     random: true,
-                    random_value: 1,
+                    random_value: 0.5,
                 },
                 { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
             ],
         },
         {
-            title: 'Phaser delay',
+            title: 'Delay',
+            group: 'phaser',
             params: [
-                { name: 'delay_samps', label: 'time', value: 0, random: true },
+                { name: 'delay_samps', label: 'time', value: 0, random: true, random_value: 0.5 },
                 { name: 'delay_feedback', label: 'feedback', value: 0.5, bipolar: true },
             ],
         },
@@ -134,7 +135,8 @@ import('./pkg').catch(console.error).then((rust_module) => {
         container.append(group);
     };
 
-    const controls = document.getElementById('controls');
+    // Each section goes into its group: 'main' (with the buttons) or 'phaser'.
+    // The groups wrap as units; see .section-group in index.html.
     for (const section of SECTIONS) {
         const section_el = element('section', 'section');
         const params_el = element('div', 'section-params');
@@ -142,26 +144,8 @@ import('./pkg').catch(console.error).then((rust_module) => {
         for (const param of section.params) {
             add_param(params_el, section.title, param);
         }
-        controls.append(section_el);
+        document.getElementById(`group-${section.group}`).append(section_el);
     }
-
-    // Keep the visualisations exactly as wide as the controls above them.
-    // When the window is narrow the control sections wrap onto several rows,
-    // and CSS can't shrink a wrapped row to fit its contents, so measure the
-    // right edge of the widest row instead, and update whenever sizes change.
-    const output = document.querySelector('.output');
-    const match_controls_width = () => {
-        const box = controls.getBoundingClientRect();
-        let right = box.left;
-        for (const section of controls.children) {
-            right = Math.max(right, section.getBoundingClientRect().right);
-        }
-        const padding_right = parseFloat(getComputedStyle(controls).paddingRight);
-        output.style.width = `${right - box.left + padding_right}px`;
-    };
-    new ResizeObserver(match_controls_width).observe(controls);
-    window.addEventListener('resize', match_controls_width);
-    match_controls_width();
 
     // The synth is created on the first start and then kept: stop pauses the
     // audio rather than destroying it, so the matrix weights survive.
