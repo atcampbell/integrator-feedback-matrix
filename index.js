@@ -40,19 +40,33 @@ import('./pkg').catch(console.error).then((rust_module) => {
     // adds a random knob, sent to Rust as `<name>_random`, which gives each
     // channel its own random offset; it starts at `random_value` (default 0).
     const SECTIONS = [
+        // How the network behaves as a whole: coupling between channels, and
+        // how fast each channel's state moves.
         {
             title: 'Network',
             group: 'main',
             params: [
-                { name: 'integrator', label: 'integrator coefficients', value: 0, random: true },
                 { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },
-                { name: 'channel_level_offset', label: 'channel level offset', value: 0 },
-                { name: 'drive', label: 'drive', value: 0.5 },
+                { name: 'integrator', label: 'integrator coefficients', value: 0, random: true },
             ],
         },
+        // Each channel's output stage, after its phaser loop.
+        {
+            title: 'Output',
+            group: 'main',
+            params: [
+                // Bipolar: centre = dry only, right = full phaser (the
+                // default), left = inverted wet ("negative" phaser).
+                { name: 'phaser_depth', label: 'depth', value: 1, bipolar: true },
+                { name: 'drive', label: 'drive', value: 0.5 },
+                { name: 'channel_level_offset', label: 'level offset', value: 0 },
+            ],
+        },
+        // Each channel's phaser loop. The widest section, in its own group so
+        // it wraps onto its own row on smaller screens.
         {
             title: 'Phaser',
-            group: 'phaser',
+            group: 'channel',
             params: [
                 {
                     name: 'phaser_coefficients',
@@ -62,20 +76,14 @@ import('./pkg').catch(console.error).then((rust_module) => {
                     random: true,
                     random_value: 0.5,
                 },
+                // The allpass delay inside the loop.
+                { name: 'delay_samps', label: 'delay', value: 0, random: true, random_value: 0.5 },
+                // The allpass delay's own feedback: smears repeats into a wash.
+                { name: 'delay_feedback', label: 'diffusion', value: 0.5, bipolar: true },
+                // How much goes round the whole loop: resonance.
                 { name: 'phaser_feedback', label: 'feedback', value: 0.75, bipolar: true },
                 // 0 = no damping (20kHz cutoff), 1 = heavy damping (200Hz).
                 { name: 'phaser_damping', label: 'damping', value: 0 },
-                // Bipolar: centre = dry only, right = full phaser (the
-                // default), left = inverted wet ("negative" phaser).
-                { name: 'phaser_depth', label: 'depth', value: 1, bipolar: true },
-            ],
-        },
-        {
-            title: 'Delay',
-            group: 'phaser',
-            params: [
-                { name: 'delay_samps', label: 'time', value: 0, random: true, random_value: 0.5 },
-                { name: 'delay_feedback', label: 'feedback', value: 0.5, bipolar: true },
             ],
         },
     ];
@@ -140,8 +148,8 @@ import('./pkg').catch(console.error).then((rust_module) => {
         container.append(group);
     };
 
-    // Each section goes into its group: 'main' (with the buttons) or 'phaser'.
-    // The groups wrap as units; see .section-group in index.html.
+    // Each section goes into its group: 'main' (with the buttons) or
+    // 'channel'. The groups wrap as units; see .section-group in index.html.
     for (const section of SECTIONS) {
         const section_el = element('section', 'section');
         const params_el = element('div', 'section-params');

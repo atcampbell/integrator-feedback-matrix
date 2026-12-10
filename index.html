@@ -27,10 +27,10 @@
                 font-size: 13px;
             }
 
-            /* Sections sit side by side, each with a dashed line on its
+            /* Sections sit side by side, each with a thin grey line on its
                left, and wrap onto a new row when the window is narrow. */
             /* The controls are in two groups that wrap as units: buttons and
-               Network, then Phaser and Phaser delay. When the window is too
+               Network and Output, then Phaser loop. When the window is too
                narrow for both on one row, the second group moves to its own
                row. Groups and sections grow to share any spare width, so every
                row fills the full width of the app. */
@@ -46,10 +46,12 @@
                 flex-wrap: wrap;
                 row-gap: 32px;
             }
-            /* Phaser and Phaser delay never split onto separate rows. */
+            /* The second group (Phaser loop) never splits; it wraps onto its
+               own row as a unit. */
             .section-group.keep-together {
                 flex-wrap: nowrap;
             }
+
             /* Next to the buttons, Network takes (almost) all the spare space,
                so the buttons keep their natural width. On a row of their own,
                the buttons still fill it. */
@@ -58,7 +60,7 @@
             }
             /* The buttons sit in the vertical middle of their section. The
                top padding matches the bottom so the middle is the true middle
-               of the dashed divider. */
+               of the divider line. */
             .section.section-buttons-only {
                 justify-content: center;
                 padding-top: 16px;
@@ -70,7 +72,7 @@
                 align-items: center;
                 gap: 20px;
                 padding: 0 16px 16px;
-                border-left: 1.5px dashed var(--accent);
+                border-left: 1px solid var(--knob-track);
             }
             .section-title {
                 margin: 0;
@@ -251,7 +253,7 @@
                 </div>
             </section>
             </div>
-            <div id="group-phaser" class="section-group keep-together"></div>
+            <div id="group-channel" class="section-group keep-together"></div>
         </main>
 
         <div class="output">
