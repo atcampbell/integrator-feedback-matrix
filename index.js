@@ -13,6 +13,54 @@ import('./pkg').catch(console.error).then((rust_module) => {
 
     const scope = createScope(document.getElementById('scope'), AXIS_RANGE[SCOPE_H], AXIS_RANGE[SCOPE_V]);
 
+    // Every parameter slider is generated from this list. Each value is 0–1
+    // and is mapped to the real range in Rust. `random: true` adds a random
+    // slider, sent to Rust as `<name>_random`, which gives each channel its own
+    // random offset; it starts at `random_value` (default 0).
+    const PARAMS = [
+        { name: 'integrator', label: 'integrator level coefficients', value: 0, random: true },
+        { name: 'phaser_feedback', label: 'phaser feedback', value: 0.75 },
+        { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },
+        // random 1 gives every channel its own random coefficient across the
+        // whole -1 → 1 range.
+        { name: 'phaser_coefficients', label: 'phaser coefficients', value: 0.5, random: true, random_value: 1 },
+        { name: 'drive', label: 'drive', value: 0.5 },
+        { name: 'channel_level_offset', label: 'channel level offset', value: 0 },
+        { name: 'delay_samps', label: 'phaser delay time', value: 0.8, random: true },
+        { name: 'delay_feedback', label: 'phaser delay feedback', value: 0.5 },
+    ];
+
+    // Add a 0–1 slider and its value display to `row`, optionally preceded by
+    // a small label such as "random".
+    const add_slider = (row, name, value, sublabel) => {
+        if (sublabel != null) {
+            row.append(` ${sublabel} `);
+        }
+        const input = document.createElement('input');
+        Object.assign(input, { id: name, type: 'range', min: 0, max: 1, step: 0.001, value });
+        input.dataset.param = name;
+        const display = document.createElement('span');
+        display.id = `${name}-value`;
+        display.textContent = value;
+        row.append(input, display);
+    };
+
+    const params_container = document.getElementById('params');
+    for (const param of PARAMS) {
+        const row = document.createElement('div');
+        const label = document.createElement('label');
+        label.htmlFor = param.name;
+        label.textContent = param.label;
+        row.append(label, ' ');
+        if (param.random) {
+            add_slider(row, param.name, param.value, 'value');
+            add_slider(row, `${param.name}_random`, param.random_value ?? 0, 'random');
+        } else {
+            add_slider(row, param.name, param.value);
+        }
+        params_container.append(row);
+    }
+
     // The synth is created on the first start and then kept: stop pauses the
     // audio rather than destroying it, so the matrix weights survive.
     let handle = null;
@@ -55,9 +103,9 @@ import('./pkg').catch(console.error).then((rust_module) => {
         }
     });
 
-    // Every element with a `data-param="name"` attribute in index.html is sent
-    // to Rust under that name. An element with the id `<name>-value`, if there
-    // is one, shows the current value.
+    // Every element with a `data-param="name"` attribute is sent to Rust under
+    // that name. An element with the id `<name>-value`, if there is one, shows
+    // the current value.
     const param_inputs = [...document.querySelectorAll('[data-param]')];
     const param_value = (input) => parseFloat(input.value);
 
@@ -82,14 +130,6 @@ import('./pkg').catch(console.error).then((rust_module) => {
                 handle.set_param(name, param_value(input));
             }
         });
-
-        // A randomise button for just this parameter, placed after its value
-        // display (or after the slider if it has no display).
-        const randomise = document.createElement('input');
-        randomise.type = 'button';
-        randomise.value = 'randomise';
-        randomise.addEventListener('click', () => randomise_param(input));
-        (display ?? input).after(randomise);
     }
 
     const animate = () => {

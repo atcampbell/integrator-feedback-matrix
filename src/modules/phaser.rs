@@ -1,6 +1,5 @@
 use crate::modules::dc_block::DcBlock;
 use crate::modules::delay_line::DelayLine;
-use web_sys::js_sys::Math::random;
 
 // TODO move into own file
 pub struct Allpass {
@@ -32,7 +31,6 @@ pub fn crossfade(in1: f64, in2: f64, crossfade: f64) -> f64 {
 
 pub struct Phaser {
     allpass: Vec<Allpass>,
-    base_g: f64,
     feedback: f64,
     value: f64,
     dc_block: DcBlock,
@@ -43,14 +41,13 @@ pub struct Phaser {
 
 impl Phaser {
     pub fn new(sample_rate: f64, num_channels: u32, feedback: f64) -> Phaser {
+        // The coefficient is set every sample by `set_coefficient`.
         let mut allpass: Vec<Allpass> = Vec::new();
-        let allpass_phase = random() * 2.0 - 1.0;
         for _i in 0..num_channels {
-            allpass.push(Allpass::new(allpass_phase))
+            allpass.push(Allpass::new(0.0))
         }
 
         Phaser {
-            base_g: allpass_phase,
             value: 0.0,
             dc_block: DcBlock::new(sample_rate),
             feedback,
@@ -73,8 +70,8 @@ impl Phaser {
         self.delay_feedback = delay_feedback.clamp(-1.0, 1.0);
     }
 
-    pub fn set_coefficient_offset(&mut self, offset: f64) {
-        let g = (self.base_g + offset).clamp(-0.99, 0.99);
+    pub fn set_coefficient(&mut self, g: f64) {
+        let g = g.clamp(-0.99, 0.99);
         for filter in self.allpass.iter_mut() {
             filter.set_g(g);
         }

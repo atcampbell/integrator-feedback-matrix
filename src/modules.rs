@@ -8,3 +8,4 @@ pub mod delay_line;
 pub mod integrator;
 pub mod matrix;
 pub mod phaser;
+pub mod random_param;
