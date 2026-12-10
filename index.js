@@ -20,7 +20,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
     const scope = createScope(document.getElementById('scope'), AXIS_RANGE[SCOPE_H], AXIS_RANGE[SCOPE_V], {
         history: 2048,
         refresh_hz: 30,
-        intensity: 14,
+        intensity: 12,
         // Standard audio vectorscope layout: mono vertical, left up-left,
         // right up-right, out of phase horizontal.
         mid_side: true,
@@ -105,8 +105,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
 
     // Add one parameter (its name and knob, or value and random knobs) to
     // `container`. `section_title` is added to the name for screen readers.
-    // A param with `randomise: false` is left alone by "randomise controls",
-    // and `tooltip` is shown when hovering over its knob.
+    // `tooltip`, if given, is shown when hovering over its knob.
     const add_param = (container, section_title, param) => {
         const full_label = `${section_title} ${param.label}`;
         const group = element('div', 'param');
@@ -132,39 +131,8 @@ import('./pkg').catch(console.error).then((rust_module) => {
                 tooltip: param.tooltip,
             });
         }
-        if (param.randomise === false) {
-            for (const input of knobs.querySelectorAll('[data-param]')) {
-                input.dataset.noRandomise = '';
-            }
-        }
         container.append(group);
     };
-
-    // Glide: how long "randomise network" takes to reach the new network. A
-    // small knob under that button, with the time written next to it. Rust
-    // maps the 0–1 value to 10ms → 10s on a log scale (glide_samples_from_amount
-    // in synth.rs); the display below uses the same mapping. "Randomise
-    // controls" leaves it alone: it's a setting, not part of the sound.
-    const GLIDE_MIN_MS = 10;
-    const GLIDE_MAX_MS = 10000;
-    const glide_ms = (amount) => GLIDE_MIN_MS * Math.pow(GLIDE_MAX_MS / GLIDE_MIN_MS, amount);
-    const format_ms = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
-    {
-        const control = document.getElementById('glide-control');
-        const input = document.createElement('input');
-        Object.assign(input, { id: 'glide', type: 'range', min: 0, max: 1, step: 0.001, value: 0.4 });
-        input.dataset.param = 'glide';
-        input.dataset.noRandomise = '';
-        const time = element('span', 'glide-value');
-        const show_time = () => {
-            time.textContent = format_ms(glide_ms(parseFloat(input.value)));
-        };
-        input.addEventListener('input', show_time);
-        control.append(input);
-        createKnob(input, { label: 'Randomise network glide time' });
-        control.append(time);
-        show_time();
-    }
 
     const controls = document.getElementById('controls');
     for (const section of SECTIONS) {
@@ -176,6 +144,24 @@ import('./pkg').catch(console.error).then((rust_module) => {
         }
         controls.append(section_el);
     }
+
+    // Keep the visualisations exactly as wide as the controls above them.
+    // When the window is narrow the control sections wrap onto several rows,
+    // and CSS can't shrink a wrapped row to fit its contents, so measure the
+    // right edge of the widest row instead, and update whenever sizes change.
+    const output = document.querySelector('.output');
+    const match_controls_width = () => {
+        const box = controls.getBoundingClientRect();
+        let right = box.left;
+        for (const section of controls.children) {
+            right = Math.max(right, section.getBoundingClientRect().right);
+        }
+        const padding_right = parseFloat(getComputedStyle(controls).paddingRight);
+        output.style.width = `${right - box.left + padding_right}px`;
+    };
+    new ResizeObserver(match_controls_width).observe(controls);
+    window.addEventListener('resize', match_controls_width);
+    match_controls_width();
 
     // The synth is created on the first start and then kept: stop pauses the
     // audio rather than destroying it, so the matrix weights survive.
@@ -203,14 +189,11 @@ import('./pkg').catch(console.error).then((rust_module) => {
         play_button.classList.toggle('active', playing);
     });
 
-    // Move every knob to a random point in its range, except glide: the glide
-    // time is a setting, not part of the sound.
+    // Move every knob to a random point in its range.
     const randomise_button = document.getElementById('randomise');
     randomise_button.addEventListener('click', () => {
         for (const input of param_inputs) {
-            if (!('noRandomise' in input.dataset)) {
-                randomise_param(input);
-            }
+            randomise_param(input);
         }
     });
 
