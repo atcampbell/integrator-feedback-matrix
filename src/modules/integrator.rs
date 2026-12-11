@@ -1,5 +1,4 @@
 pub struct Integrator {
-    input: f64,
     coefficient: f64,
     value: f64,
 }
@@ -8,15 +7,13 @@ impl Integrator {
     pub fn new(coefficient: f64) -> Integrator {
         Integrator {
             coefficient,
-            input: 0.0,
-            value: 1.0,
+            value: 0.0,
         }
     }
 
     pub fn with_value(coefficient: f64, value: f64) -> Integrator {
         Integrator {
             coefficient,
-            input: 0.0,
             value,
         }
     }

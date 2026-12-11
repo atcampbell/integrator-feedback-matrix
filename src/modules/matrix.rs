@@ -26,7 +26,7 @@ impl Matrix {
         }
     }
 
-    pub fn process_matrix(&mut self, input: Vec<f64>, cross_feedback: f64) {
+    pub fn process_matrix(&mut self, input: &[f64], cross_feedback: f64) {
         for i in 0..self.channels {
             let mut out = 0.0;
             for j in 0..self.channels {

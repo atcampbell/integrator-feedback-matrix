@@ -57,7 +57,7 @@ impl RandomParam {
             value,
             random: 0.0,
             value_smoothing: Integrator::with_value(CONTROL_SLEW, value),
-            random_smoothing: Integrator::with_value(CONTROL_SLEW, 0.0),
+            random_smoothing: Integrator::new(CONTROL_SLEW),
             offsets,
             amounts: vec![value; num_channels],
         }
