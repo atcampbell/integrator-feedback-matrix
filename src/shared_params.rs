@@ -59,6 +59,9 @@ impl Params {
 
         let mut entries: Vec<(String, SharedParam)> = Vec::new();
         for (name, value) in names.into_iter().zip(values) {
+            if !value.is_finite() {
+                return Err(format!("parameter {} is not a finite number: {}", name, value));
+            }
             if entries.iter().any(|(existing, _)| *existing == name) {
                 return Err(format!("duplicate parameter name: {}", name));
             }
@@ -80,8 +83,13 @@ impl Params {
         self.find(name).map(SharedParam::get)
     }
 
-    /// Update `name`. Errors if no parameter has that name, so typos show up.
+    /// Update `name`. Errors if no parameter has that name, so typos show up,
+    /// or if `value` is NaN or infinite, which would spread through the
+    /// network and never clear.
     pub fn set(&self, name: &str, value: f64) -> Result<(), String> {
+        if !value.is_finite() {
+            return Err(format!("parameter {} is not a finite number: {}", name, value));
+        }
         match self.find(name) {
             Some(param) => {
                 param.set(value);

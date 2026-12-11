@@ -37,7 +37,7 @@ impl Phaser {
     }
 
     pub fn set_feedback(&mut self, feedback: f64) {
-        self.feedback = feedback;
+        self.feedback = feedback.clamp(-0.99, 0.99);
     }
 
     pub fn set_delay_samps(&mut self, delay_samps: f64) {

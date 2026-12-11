@@ -8,6 +8,7 @@ use crate::shared_params::{NetworkState, Params, PointWriter, SharedNetworkState
 use web_sys::js_sys::Math::random;
 
 const PARAM_SLEW: f64 = 0.999;
+const CONTROL_INTERVAL: usize = 32;
 const IMPULSE_AMPLITUDE: f64 = 1.0;
 const DAMPING_MAX_HZ: f64 = 20_000.0;
 const DAMPING_MIN_HZ: f64 = 200.0;
@@ -54,6 +55,8 @@ pub struct Synth {
     current_cross_feedback: f64,
     level_sums: Vec<f64>,
     level_samples: usize,
+    drives: Vec<f64>,
+    control_countdown: usize,
 }
 
 impl Synth {
@@ -88,6 +91,8 @@ impl Synth {
             current_cross_feedback: 1.0,
             level_sums: vec![0.0; num_channels as usize],
             level_samples: 0,
+            drives: vec![1.0; num_channels as usize],
+            control_countdown: 0,
         }
     }
 
@@ -225,7 +230,8 @@ impl Synth {
 
         let cross_feedback = self.cross_feedback_smoothing.process(self.cross_feedback);
         self.current_cross_feedback = cross_feedback;
-        self.matrix.process_matrix(&self.matrix_inputs, cross_feedback);
+        self.matrix
+            .process_matrix(&self.matrix_inputs, cross_feedback);
 
         let matrix_outs = self.matrix.get_outs();
         self.drive.tick();
@@ -240,41 +246,50 @@ impl Synth {
         self.phaser_damping.tick();
         self.phaser_depth.tick();
 
+        let update_controls = self.control_countdown == 0;
+        self.control_countdown = if update_controls {
+            CONTROL_INTERVAL - 1
+        } else {
+            self.control_countdown - 1
+        };
+
         let mut left = 0.0;
         let mut right = 0.0;
 
         for (i, (channel, &m)) in self.channels.iter_mut().zip(matrix_outs).enumerate() {
-            let delay_samps = Self::delay_samps_from_amount(self.delay_time.amount(i));
-            channel.phaser.set_delay_samps(delay_samps);
-            channel
-                .phaser
-                .set_delay_feedback(Self::delay_feedback_from_amount(
-                    self.delay_feedback.amount(i),
-                ));
-            channel
-                .phaser
-                .set_feedback(Self::phaser_feedback_from_amount(
-                    self.phaser_feedback.amount(i),
-                ));
-            channel
-                .phaser
-                .set_damping_hz(Self::damping_hz_from_amount(self.phaser_damping.amount(i)));
-            channel
-                .phaser
-                .set_depth(Self::phaser_depth_from_amount(self.phaser_depth.amount(i)));
-            channel
-                .phaser
-                .set_coefficient(Self::phaser_coefficient_from_amount(
-                    self.phaser_coefficients.amount(i),
-                ));
-            channel
-                .integrator
-                .set_coefficient(Self::integrator_coefficient_from_amount(
-                    self.integrator_coefficients.amount(i),
-                ));
+            if update_controls {
+                let delay_samps = Self::delay_samps_from_amount(self.delay_time.amount(i));
+                channel.phaser.set_delay_samps(delay_samps);
+                channel
+                    .phaser
+                    .set_delay_feedback(Self::delay_feedback_from_amount(
+                        self.delay_feedback.amount(i),
+                    ));
+                channel
+                    .phaser
+                    .set_feedback(Self::phaser_feedback_from_amount(
+                        self.phaser_feedback.amount(i),
+                    ));
+                channel
+                    .phaser
+                    .set_damping_hz(Self::damping_hz_from_amount(self.phaser_damping.amount(i)));
+                channel
+                    .phaser
+                    .set_depth(Self::phaser_depth_from_amount(self.phaser_depth.amount(i)));
+                channel
+                    .phaser
+                    .set_coefficient(Self::phaser_coefficient_from_amount(
+                        self.phaser_coefficients.amount(i),
+                    ));
+                channel
+                    .integrator
+                    .set_coefficient(Self::integrator_coefficient_from_amount(
+                        self.integrator_coefficients.amount(i),
+                    ));
+                self.drives[i] = Self::drive_from_amount(self.drive.amount(i));
+            }
             let level = 1.0 - channel_level_offset * channel.level_offset;
-            let drive = Self::drive_from_amount(self.drive.amount(i));
-            let out = channel.process(m, drive, level);
+            let out = channel.process(m, self.drives[i], level);
             self.level_sums[i] += out * out;
             left += out * channel.pan_left;
             right += out * channel.pan_right;
