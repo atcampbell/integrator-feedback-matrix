@@ -4,25 +4,22 @@ pub struct Integrator {
 }
 
 impl Integrator {
-    pub fn new(coefficient: f64) -> Integrator {
+    pub fn new(coefficient: f64) -> Self {
         Integrator {
             coefficient,
             value: 0.0,
         }
     }
 
-    pub fn with_value(coefficient: f64, value: f64) -> Integrator {
-        Integrator {
-            coefficient,
-            value,
-        }
+    pub fn with_value(coefficient: f64, value: f64) -> Self {
+        Integrator { coefficient, value }
     }
 
     pub fn set_coefficient(&mut self, coefficient: f64) {
-        self.coefficient = coefficient
+        self.coefficient = coefficient;
     }
 
-    pub fn get_value(&self) -> f64 {
+    pub fn value(&self) -> f64 {
         self.value
     }
 

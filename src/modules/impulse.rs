@@ -4,7 +4,7 @@ pub struct Impulse {
 }
 
 impl Impulse {
-    pub fn new(amplitude: f64) -> Impulse {
+    pub fn new(amplitude: f64) -> Self {
         Impulse {
             amplitude,
             armed: false,

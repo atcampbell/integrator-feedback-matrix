@@ -1,17 +1,16 @@
-use web_sys::console;
-
 use crate::shared_params::{Params, PointBuffer, SharedNetworkState, Trigger};
 use crate::synth::Synth;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample, Stream};
+use web_sys::console;
 
-const CHANNEL_COUNTS: [u32; 8] = [2, 3, 4, 6, 8, 16, 32, 64];
-const DEFAULT_CHANNELS: u32 = 16;
+const CHANNEL_COUNTS: [usize; 8] = [2, 3, 4, 6, 8, 16, 32, 64];
+const DEFAULT_CHANNELS: usize = 16;
 
-fn channel_count(params: &Params) -> u32 {
+fn channel_count(params: &Params) -> usize {
     params
         .get("num_channels")
-        .map(|value| value.round() as u32)
+        .map(|value| value.round() as usize)
         .filter(|count| CHANNEL_COUNTS.contains(count))
         .unwrap_or(DEFAULT_CHANNELS)
 }

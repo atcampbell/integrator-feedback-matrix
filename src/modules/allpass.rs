@@ -4,7 +4,7 @@ pub struct Allpass {
 }
 
 impl Allpass {
-    pub fn new(g: f64) -> Allpass {
+    pub fn new(g: f64) -> Self {
         Allpass { prev: 0.0, g }
     }
 

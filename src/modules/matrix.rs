@@ -1,55 +1,54 @@
-use web_sys::js_sys::Math::random;
+use crate::modules::utils::random_bipolar;
+
+const MAX_WEIGHT: f64 = 1000.0;
 
 pub struct Matrix {
-    channels: u32,
-    matrix: Vec<Vec<f64>>,
+    weights: Vec<Vec<f64>>,
     outputs: Vec<f64>,
 }
 
 impl Matrix {
-    pub fn new(channels: u32) -> Matrix {
-        let size = channels as usize;
+    pub fn new(num_channels: usize) -> Self {
         let mut matrix = Matrix {
-            channels,
-            matrix: vec![vec![0.0; size]; size],
-            outputs: vec![0.0; size],
+            weights: vec![vec![0.0; num_channels]; num_channels],
+            outputs: vec![0.0; num_channels],
         };
         matrix.randomise();
         matrix
     }
 
     pub fn randomise(&mut self) {
-        for row in self.matrix.iter_mut() {
+        for row in self.weights.iter_mut() {
             for weight in row.iter_mut() {
-                *weight = random() * 2000.0 - 1000.0;
+                *weight = random_bipolar() * MAX_WEIGHT;
             }
         }
     }
 
-    pub fn process_matrix(&mut self, input: &[f64], cross_feedback: f64) {
-        for i in 0..self.channels {
-            let mut out = 0.0;
-            for j in 0..self.channels {
-                let mut weight = self.matrix[i as usize][j as usize];
-                if i != j {
-                    weight *= cross_feedback;
-                }
-                out += input[j as usize] * weight;
+    /// Mix `inputs` through the weights, with every weight off the diagonal
+    /// scaled by `cross_feedback`. Returns one output per channel.
+    pub fn process(&mut self, inputs: &[f64], cross_feedback: f64) -> &[f64] {
+        for (i, (row, output)) in self.weights.iter().zip(self.outputs.iter_mut()).enumerate() {
+            let mut sum = 0.0;
+            for (j, (&weight, &input)) in row.iter().zip(inputs).enumerate() {
+                let weight = if i == j {
+                    weight
+                } else {
+                    weight * cross_feedback
+                };
+                sum += input * weight;
             }
-            self.outputs[i as usize] = out;
+            *output = sum;
         }
+        &self.outputs
     }
 
     pub fn effective_weight(&self, i: usize, j: usize, cross_feedback: f64) -> f64 {
-        let weight = self.matrix[i][j];
-        if i != j {
-            weight * cross_feedback
-        } else {
+        let weight = self.weights[i][j];
+        if i == j {
             weight
+        } else {
+            weight * cross_feedback
         }
-    }
-
-    pub fn get_outs(&self) -> &Vec<f64> {
-        &self.outputs
     }
 }

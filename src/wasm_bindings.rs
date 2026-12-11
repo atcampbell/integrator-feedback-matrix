@@ -145,10 +145,10 @@ impl Points {
     }
 }
 
-#[wasm_bindgen]
 /// Start the synth. `names[i]` is a parameter name and `values[i]` its
 /// starting value; later updates go through `Handle::set_param`.
-pub fn beep(names: Vec<String>, values: Vec<f64>) -> Result<Handle, JsValue> {
+#[wasm_bindgen]
+pub fn start(names: Vec<String>, values: Vec<f64>) -> Result<Handle, JsValue> {
     let params = Params::new(names, values).map_err(|e| JsValue::from_str(&e))?;
     let points = PointBuffer::new(MAX_POINTS);
     let network_state = SharedNetworkState::new();

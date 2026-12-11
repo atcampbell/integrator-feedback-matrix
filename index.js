@@ -55,7 +55,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
                     tooltip: 'Number of channels in the network. Changing it resets the network.',
                 },
                 { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },
-                { name: 'integrator', label: 'integrator coefficients', value: 0, random: true },
+                { name: 'integrator_coefficients', label: 'integrator coefficients', value: 0, random: true },
             ],
         },
         // Each channel's output stage, after its phaser loop.
@@ -93,7 +93,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
                 // almost no delay. Random 0.1 keeps channels within 1–2
                 // samples; a larger random would wrap some channels round to
                 // the longest delays.
-                { name: 'delay_samps', label: 'delay', value: 0.05, random: true, random_value: 0.1 },
+                { name: 'delay_samples', label: 'delay', value: 0.05, random: true, random_value: 0.1 },
                 // The allpass delay's own feedback: smears repeats into a wash.
                 // 0.65 = 0.3, a light smear.
                 { name: 'delay_feedback', label: 'diffusion', value: 0.65, bipolar: true, random: true, random_value: 0.1 },
@@ -302,7 +302,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
             }
             // Created inside a click because browsers only allow audio to
             // start from a user gesture.
-            handle = rust_module.beep(
+            handle = rust_module.start(
                 param_inputs.map((input) => input.dataset.param),
                 Float64Array.from(param_inputs, param_value),
             );

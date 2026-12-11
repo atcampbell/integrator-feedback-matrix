@@ -1,8 +1,8 @@
 use crate::modules::integrator::Integrator;
-use web_sys::js_sys::Math::random;
+use crate::modules::utils::random_bipolar;
 
-/// Smoothing for the value and random controls (~20ms at 48kHz).
-const CONTROL_SLEW: f64 = 0.999;
+/// Smoothing for parameter changes (~20ms at 48kHz).
+pub const PARAM_SLEW: f64 = 0.999;
 /// How far full random can move a channel, as a fraction of the control's
 /// range, either way. 0.5: with wrapping, full random covers the whole range.
 /// The spread band drawn on each knob (js/knob.js) uses the same scale.
@@ -22,9 +22,8 @@ const RANDOM_SCALE: f64 = 0.5;
 /// 0–1 wraps round to the other end (1.1 becomes 0.1, -0.1 becomes 0.9) rather
 /// than sticking at the edge. With the wrapping, full random spreads channels
 /// evenly over the whole range; half random over half of it, centred on the
-/// value. The caller maps it to the real
-/// parameter, so random means the same thing on every parameter whatever its
-/// mapping.
+/// value. The caller maps it to the real parameter, so random means the same
+/// thing on every parameter whatever its mapping.
 pub struct RandomParam {
     value: f64,
     random: f64,
@@ -34,10 +33,6 @@ pub struct RandomParam {
     offsets: Vec<f64>,
     /// Each channel's amount for the current sample, set by `tick`.
     amounts: Vec<f64>,
-}
-
-fn random_offset() -> f64 {
-    random() * 2.0 - 1.0
 }
 
 fn wrap_unit(x: f64) -> f64 {
@@ -50,14 +45,14 @@ fn wrap_unit(x: f64) -> f64 {
 
 impl RandomParam {
     /// `value` is the starting 0–1 value; random starts at 0.
-    pub fn new(num_channels: usize, value: f64) -> RandomParam {
-        let offsets = (0..num_channels).map(|_| random_offset()).collect();
+    pub fn new(num_channels: usize, value: f64) -> Self {
+        let offsets = (0..num_channels).map(|_| random_bipolar()).collect();
 
         RandomParam {
             value,
             random: 0.0,
-            value_smoothing: Integrator::with_value(CONTROL_SLEW, value),
-            random_smoothing: Integrator::new(CONTROL_SLEW),
+            value_smoothing: Integrator::with_value(PARAM_SLEW, value),
+            random_smoothing: Integrator::new(PARAM_SLEW),
             offsets,
             amounts: vec![value; num_channels],
         }
@@ -74,7 +69,7 @@ impl RandomParam {
     /// Pick a new random offset for every channel. Takes effect immediately.
     pub fn randomise(&mut self) {
         for offset in self.offsets.iter_mut() {
-            *offset = random_offset();
+            *offset = random_bipolar();
         }
     }
 
@@ -85,8 +80,8 @@ impl RandomParam {
         // Half the range either way at full random (see RANDOM_SCALE).
         let random = self.random_smoothing.process(self.random) * RANDOM_SCALE;
 
-        for i in 0..self.amounts.len() {
-            self.amounts[i] = wrap_unit(value + random * self.offsets[i]);
+        for (amount, offset) in self.amounts.iter_mut().zip(&self.offsets) {
+            *amount = wrap_unit(value + random * offset);
         }
     }
 

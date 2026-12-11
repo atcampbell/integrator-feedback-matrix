@@ -1,12 +1,11 @@
 use crate::modules::dc_block::DcBlock;
 use crate::modules::integrator::Integrator;
 use crate::modules::phaser::Phaser;
+use crate::modules::utils::random;
 use std::f64::consts::FRAC_PI_2;
-// TODO not using rusts random here update to use rand::random
-use web_sys::js_sys::Math::random;
 
-const INTEGRATOR_COEF: f64 = 0.99;
-const ALLPASS_CHANNELS: u32 = 16;
+const INTEGRATOR_COEFFICIENT: f64 = 0.99;
+const ALLPASS_STAGES: usize = 16;
 
 pub struct Channel {
     dc_block: DcBlock,
@@ -18,13 +17,13 @@ pub struct Channel {
 }
 
 impl Channel {
-    pub fn new(sample_rate: f64, pan: f64) -> Channel {
+    pub fn new(sample_rate: f64, pan: f64) -> Self {
         let pan_angle = pan * FRAC_PI_2;
 
         Channel {
             dc_block: DcBlock::new(sample_rate),
-            integrator: Integrator::new(INTEGRATOR_COEF),
-            phaser: Phaser::new(sample_rate, ALLPASS_CHANNELS, -0.0),
+            integrator: Integrator::new(INTEGRATOR_COEFFICIENT),
+            phaser: Phaser::new(sample_rate, ALLPASS_STAGES),
             pan_left: pan_angle.cos(),
             pan_right: pan_angle.sin(),
             level_offset: random(),
