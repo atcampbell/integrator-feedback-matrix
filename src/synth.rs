@@ -31,7 +31,6 @@ fn apply_random_param(param: &mut RandomParam, params: &Params, names: [&str; 2]
 }
 
 fn to_audio_f32(sample: f64) -> f32 {
-    // sample as f32
     sample.clamp(-1.0, 1.0) as f32
 }
 

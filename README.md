@@ -1,1 +1,4 @@
-Based on CPAL WASM example with additional params, Lorenz chaotic oscillator and visualisation output https://github.com/RustAudio/cpal/wiki/Setting-up-a-new-CPAL-WASM-project
+# Integrator Feedback Matrix
+
+A feedback network of audio channels, written in Rust and running in the browser
+with [cpal](https://github.com/RustAudio/cpal) and WebAssembly.

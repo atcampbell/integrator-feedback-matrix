@@ -1,14 +1,10 @@
-pub mod biquad;
-pub mod comb_enharmonic;
-pub mod comb_filter;
-pub mod comb_multi;
+pub mod allpass;
 pub mod dc_block;
-pub mod delay;
 pub mod delay_line;
 pub mod impulse;
-pub mod impulse_train;
 pub mod integrator;
 mod lowpass;
 pub mod matrix;
 pub mod phaser;
 pub mod random_param;
+pub mod utils;

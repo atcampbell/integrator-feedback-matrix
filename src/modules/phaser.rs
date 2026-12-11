@@ -1,34 +1,8 @@
+use crate::modules::allpass::Allpass;
 use crate::modules::dc_block::DcBlock;
 use crate::modules::delay_line::DelayLine;
 use crate::modules::lowpass::Lowpass;
-
-// TODO move into own file
-pub struct Allpass {
-    prev: f64,
-    g: f64,
-}
-
-impl Allpass {
-    pub fn new(g: f64) -> Allpass {
-        Allpass { prev: 0.0, g }
-    }
-
-    pub fn set_g(&mut self, g: f64) {
-        self.g = g;
-    }
-
-    pub fn process(&mut self, input: f64) -> f64 {
-        let v = input + self.g * self.prev;
-        let out = -self.g * v + self.prev;
-        self.prev = v;
-        out
-    }
-}
-
-// TODO move into utils package
-pub fn crossfade(in1: f64, in2: f64, crossfade: f64) -> f64 {
-    ((1.0 - crossfade) * in1) + (crossfade * in2)
-}
+use crate::modules::utils::crossfade;
 
 pub struct Phaser {
     allpass: Vec<Allpass>,
@@ -44,7 +18,6 @@ pub struct Phaser {
 
 impl Phaser {
     pub fn new(sample_rate: f64, num_channels: u32, feedback: f64) -> Phaser {
-        // The coefficient is set every sample by `set_coefficient`.
         let mut allpass: Vec<Allpass> = Vec::new();
         for _i in 0..num_channels {
             allpass.push(Allpass::new(0.0))

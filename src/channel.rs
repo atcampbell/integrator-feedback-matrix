@@ -25,7 +25,6 @@ impl Channel {
             dc_block: DcBlock::new(sample_rate),
             integrator: Integrator::new(INTEGRATOR_COEF),
             phaser: Phaser::new(sample_rate, ALLPASS_CHANNELS, -0.0),
-            // filters,
             pan_left: pan_angle.cos(),
             pan_right: pan_angle.sin(),
             level_offset: random(),

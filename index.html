@@ -255,8 +255,6 @@
                 stroke: var(--knob-needle);
             }
 
-            /* The page is as wide as the row of controls (or the window, if
-               that's narrower), so the visualisations below can match it. */
             /* As wide as the controls need, up to the window, and centred.
                When the controls wrap, it fills the window. */
             .layout {
@@ -265,13 +263,7 @@
                 margin: 0 auto;
             }
 
-            /* Output scope and network state, side by side, sharing the
-               controls' width equally. index.js sets this row's width to match
-               the controls above it, including when they wrap onto several
-               rows; `width: 0` stops it widening the page before then. */
-            /* `width: 0; min-width: 100%` makes this row exactly as wide as
-               the controls above it without making the page any wider itself. */
-            /* The visualisations use the full window width, up to the width
+            /* Output scope and network state, side by side. The visualisations use the full window width, up to the width
                the controls have when they all fit on one row (index.js sets
                it), and are centred. So on smaller screens they stay as large
                as possible, and on wide screens they line up with the
