@@ -51,7 +51,7 @@ import('./pkg').catch(console.error).then((rust_module) => {
                     name: 'num_channels',
                     label: 'channels',
                     options: [2, 3, 4, 6, 8, 16, 32, 64],
-                    value: 16,
+                    value: 8,
                     tooltip: 'Number of channels in the network. Changing it resets the network.',
                 },
                 { name: 'cross_feedback', label: 'cross-channel feedback', value: 0.75 },

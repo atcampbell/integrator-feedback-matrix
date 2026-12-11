@@ -6,7 +6,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample, Stream};
 
 const CHANNEL_COUNTS: [u32; 8] = [2, 3, 4, 6, 8, 16, 32, 64];
-const DEFAULT_CHANNELS: u32 = 16;
+const DEFAULT_CHANNELS: u32 = 8;
 
 fn channel_count(params: &Params) -> u32 {
     params
