@@ -9,12 +9,13 @@
 # Writes:
 #   <experiment-dir>/pkg/       the wasm-pack output (--target web)
 #   <experiment-dir>/scripts/   js/*.js as they are, and index.js as main.js
+#   <experiment-dir>/styles/style.css   the <style> block in index.html
 #
 # index.js loads the webpack build of ./pkg. main.js is the same code changed
 # to load the --target web build: it imports ../pkg/index.js and calls its
 # init() before running, and the js/ imports point to the same folder.
 #
-# Not copied: the styles and markup in index.html.
+# Not copied: the markup in index.html's <body>.
 
 set -euo pipefail
 
@@ -58,5 +59,29 @@ if ! grep -q "^init().then(() => {\$" "$main_js" \
 fi
 
 cat "$main_js" > "$target_dir/scripts/main.js"
+
+echo "Copying CSS into $target_dir/styles"
+style_css="$(mktemp)"
+trap 'rm -f "$main_js" "$style_css"' EXIT
+
+# Everything between <style> and </style>, without the indentation it has
+# inside index.html: the first non-blank line's leading whitespace is
+# removed from every line that starts with it.
+awk '
+    /<style>/ { inside = 1; next }
+    /<\/style>/ { inside = 0 }
+    !inside { next }
+    indent == "" && /[^[:space:]]/ { match($0, /^[[:space:]]*/); indent = substr($0, 1, RLENGTH) }
+    indent != "" && substr($0, 1, length(indent)) == indent { $0 = substr($0, length(indent) + 1) }
+    { print }
+' index.html > "$style_css"
+
+if [[ ! -s "$style_css" ]]; then
+    echo "error: no <style> block found in index.html" >&2
+    exit 1
+fi
+
+mkdir -p "$target_dir/styles"
+cat "$style_css" > "$target_dir/styles/style.css"
 
 echo "Done"

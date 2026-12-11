@@ -257,19 +257,28 @@ import('./pkg').catch(console.error).then((rust_module) => {
         const spans = control_sections.map((panel) => Number(panel.dataset.columns));
         // At least two columns, for the buttons, even on the smallest screens.
         const columns = Math.max(2, Math.floor((available + PANEL_GAP) / (COLUMN + PANEL_GAP)));
-        let used = 0;
-        let widest_row = 0;
+        const rows = [];
         control_sections.forEach((panel, index) => {
             // A panel wider than the screen folds: it takes every column
             // available, and its knobs continue on extra rows inside it.
             const span = Math.min(spans[index], columns);
-            panel.style.gridColumn = `span ${span}`;
-            if (used + span > columns) {
-                used = 0;
+            let row = rows.at(-1);
+            if (row == null || row.used + span > columns) {
+                row = { panels: [], used: 0 };
+                rows.push(row);
             }
-            used += span;
-            widest_row = Math.max(widest_row, used);
+            row.panels.push({ panel, span });
+            row.used += span;
         });
+        const widest_row = Math.max(...rows.map((row) => row.used));
+        // The last panel in each row stretches to the end of the widest row,
+        // so every row ends level and there are no gaps.
+        for (const { panels, used } of rows) {
+            panels.forEach(({ panel, span }, index) => {
+                const stretch = index === panels.length - 1 ? widest_row - used : 0;
+                panel.style.gridColumn = `span ${span + stretch}`;
+            });
+        }
         controls_grid.style.gridTemplateColumns = `repeat(${widest_row}, ${COLUMN}px)`;
 
         // The visualisations use the full window width, up to the width the
